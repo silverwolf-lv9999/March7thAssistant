@@ -87,3 +87,11 @@ def test_playcover_tools(tool, shown):
 def test_playcover_with_invalid_profile_stays_touch():
     visibility = Visibility.read(Config(control_backend="playcover", ui_profile="bogus"), platform="darwin")
     assert visibility.backend == "playcover" and visibility.touch and visibility.invalid
+
+
+def test_netease_shows_login_timeouts_and_only_shared_headless_control():
+    shown = visible(control_backend="netease", ui_profile="touch_720")
+    run_mode = {item.id for item in SETTINGS if item.page == "run_mode" and item.section != "header"}
+    assert shown & run_mode == {"neteaseLoginCard", "netease_cloud_state_path", "netease_cloud_start_timeout",
+                                "netease_cloud_queue_timeout", "browser_headless_enable"}
+    assert not Visibility.read(Config(control_backend="netease", ui_profile="touch_720")).page("fight")

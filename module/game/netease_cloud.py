@@ -1,0 +1,623 @@
+"""网易云游戏（安卓版星铁）。独立浏览器目录，复用 touch_720 与标准 CDP。"""
+import atexit
+import base64
+from contextlib import contextmanager
+from io import BytesIO
+import math
+import os
+from pathlib import Path
+import re
+from threading import RLock
+import time
+
+from PIL import Image
+from selenium import webdriver
+from selenium.common.exceptions import ElementClickInterceptedException, StaleElementReferenceException, WebDriverException
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.common.by import By
+from urllib3.exceptions import HTTPError
+
+from module.game.base import GameControllerBase
+from module.game.cloud_errors import WebCloudError
+from module.game import netease_session as session
+from utils.pause import pause_ctl
+
+
+ANDROID_UA = ("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36")
+DESKTOP_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")
+RESOLUTION = (1280, 720)
+
+# 只处理实机确认的浮球及其子控件；保留时长、排队、掉线等其他网页提示。
+# CSS 自动覆盖异步创建、拖动和重新挂载的浮球，不改动网易自身的菜单状态。
+_FLOAT_GUARD_SCRIPT = """
+(() => {
+    const install = () => {
+        const parent = document.head || document.documentElement;
+        if (!parent) return;
+        const id = 'm7a-netease-float-guard';
+        let style = document.getElementById(id);
+        if (!style) {
+            style = document.createElement('style');
+            style.id = id;
+            parent.appendChild(style);
+        }
+        style.textContent = `
+            #app > .flyme, #app > .flyme * {
+                visibility: hidden !important;
+                pointer-events: none !important;
+            }
+        `;
+    };
+    install();
+    if (!document.documentElement)
+        document.addEventListener('DOMContentLoaded', install, {once: true});
+})();
+"""
+_PLAYER_GUARD_SCRIPT = (
+    "if (location.origin === 'https://cg.163.com' && location.pathname === '/run.html') {"
+    + _FLOAT_GUARD_SCRIPT + "}"
+)
+
+
+class NeteaseCloudError(WebCloudError):
+    """保留明确的网易状态，不将失败伪装为可用画面。"""
+
+
+def read_duration(text):
+    """只解析明确标注为剩余的时长，避免把会员广告中的时长当作余额。"""
+    match = re.search(r"(?:今日剩余|剩余[：:]?)\s*(?:(\d+)小时)?\s*(\d+)分钟", text)
+    return (int(match[1] or 0) * 3600 + int(match[2]) * 60) if match else None
+
+
+def interruption(text):
+    if re.search(r"(?:时长|时间).{0,8}(?:耗尽|用完|已到)|(?:时长|时间).{0,8}不足(?!\s*[1-9]\d*\s*(?:分钟|秒|小时))|免费.{0,8}结束|体验.{0,5}结束", text):
+        return "time_exhausted"
+    if re.search(r"操作过于频繁|操作太频繁", text):
+        return "rate_limited"
+    if re.search(r"(?:网络|连接).{0,8}(?:断开|中断|异常|失败)|掉线|重新连接|重连|(?:已经|已)自动退出", text):
+        return "disconnected"
+    if re.search(r"排队|前面还有|预计等待", text):
+        return "queue"
+    return None
+
+
+class NeteaseCloudController(GameControllerBase):
+    def __init__(self, cfg, logger=None):
+        super().__init__(logger=logger)
+        self.cfg = cfg
+        self.driver = None
+        self._lock = RLock()
+        self._touch_down = False
+        self._point = (0, 0)
+        self._geometry = None
+        self._last_video_time = None
+        self._video_advanced = time.monotonic()
+        self._reconnects = 0
+        self._next_status = 0
+        self._free_deadline = None
+        self._profile = session.profile_dir()
+        self._state = self._profile / "state.json"
+        self._lease = None
+        self._cancel = None
+        self._headless = True
+        atexit.register(self.close)
+
+    def _value(self, name, default=None):
+        return self.cfg.get_value(name, default)
+
+    def _sleep(self, seconds):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            self._checkpoint()
+            time.sleep(min(.2, max(0, until - time.monotonic())))
+
+    def _checkpoint(self):
+        if self._cancel is not None and self._cancel.is_set():
+            raise NeteaseCloudError("cancelled", "已结束网易登录准备")
+        pause_ctl.checkpoint()
+
+    @contextmanager
+    def _browser_errors(self):
+        try:
+            yield
+        except (WebDriverException, HTTPError):
+            raise NeteaseCloudError("browser_error", "网易浏览器连接失败，请检查网络、Chrome / Chromium 和驱动后重试") from None
+
+    def _cdp(self, method, args):
+        return self.driver.execute_cdp_cmd(method, args)
+
+    def _text(self):
+        return self.driver.execute_script("return document.body?.innerText || ''")
+
+    def _click(self, text):
+        # 用真实点击而非删除遮罩；只允许调用方列出的免费进入/关闭按钮。
+        candidates = self.driver.find_elements(By.XPATH, f"//*[normalize-space(text())='{text}']")
+        for element in candidates:
+            if element.is_displayed() and element.is_enabled():
+                try:
+                    element.click()
+                    return True
+                except (ElementClickInterceptedException, StaleElementReferenceException):
+                    return False
+        return False
+
+    def _mode(self, mobile):
+        self._cdp("Network.setUserAgentOverride", {
+            "userAgent": ANDROID_UA if mobile else DESKTOP_UA,
+            "platform": "Android" if mobile else "Linux x86_64",
+        })
+        self._cdp("Emulation.setTouchEmulationEnabled", {"enabled": mobile, "maxTouchPoints": 1})
+        self._cdp("Emulation.setDeviceMetricsOverride", {
+            "width": 1920, "height": 1080, "deviceScaleFactor": 1, "mobile": mobile,
+            "screenWidth": 1920, "screenHeight": 1080,
+            "screenOrientation": {"type": "landscapePrimary", "angle": 90},
+        })
+
+    def _import_state(self):
+        source = self._value("netease_cloud_state_path")
+        source = Path(source).expanduser() if source else self._state
+        if not source.is_file():
+            return
+        self._apply_state(source)
+
+    def _apply_state(self, source):
+        try:
+            state = session.read_state(source)
+        except ValueError as error:
+            raise NeteaseCloudError("invalid_state", str(error)) from None
+        # 导入新账号时也清除此专用浏览器里旧账号的 cookie/localStorage。
+        self._cdp("Network.clearBrowserCookies", {})
+        if state["cookies"]:
+            self._cdp("Network.setCookies", {"cookies": state["cookies"]})
+        self.driver.execute_script(
+            "localStorage.clear(); for(const e of arguments[0]) localStorage.setItem(e.name,e.value)",
+            state["origins"][0]["localStorage"])
+
+    def _save_state(self):
+        # 临时文件从创建起就是 0600；不记录 cookie、localStorage 或播放器 URL。
+        if not self.driver or not self.driver.current_url.startswith("https://cg.163.com/"):
+            return
+        state = {"cookies": self.driver.get_cookies(), "origins": [{
+            "origin": "https://cg.163.com",
+            "localStorage": self.driver.execute_script(
+                "return Object.keys(localStorage).map(name=>({name,value:localStorage.getItem(name)}))"),
+        }]}
+        # 没有完成网易登录时不覆盖上一次有效状态。
+        if any(e["name"] == "NCG-token" and e["value"] for e in state["origins"][0]["localStorage"]):
+            session.write_state(self._state, state)
+
+    def _open_browser(self, *, headless=None, allow_login=False):
+        lease = session.session_lock(self._profile)
+        try:
+            lease.__enter__()
+        except ValueError as error:
+            raise NeteaseCloudError("session_busy", str(error)) from None
+        self._lease = lease
+        self._headless = bool(self._value("browser_headless_enable", True) if headless is None else headless)
+        self._free_deadline = None
+        self._reconnects = 0
+        self._next_status = 0
+        options = Options()
+        if self._headless:
+            options.add_argument("--headless=new")
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            options.add_argument("--no-sandbox")
+        options.add_argument("--autoplay-policy=no-user-gesture-required")
+        options.add_argument("--window-size=1920,1080")
+        options.add_argument(f"--user-data-dir={self._profile / 'browser'}")
+        binary = os.getenv("MARCH7TH_BROWSER_PATH")
+        driver = os.getenv("MARCH7TH_DRIVER_PATH")
+        if not binary and not driver:
+            # 复用发布包 / Docker 已下载的 Chrome，不改动官方控制器的配置或启动逻辑。
+            from module.game.cloud import CloudGameController
+            managed_browser = CloudGameController._get_integrated_browser_path()
+            managed_driver = CloudGameController._get_integrated_driver_path()
+            if Path(managed_browser).is_file() and Path(managed_driver).is_file():
+                binary, driver = managed_browser, managed_driver
+        if binary:
+            options.binary_location = binary
+        self.driver = webdriver.Chrome(options=options, service=Service(executable_path=driver))
+        self.driver.set_page_load_timeout(45)
+        self.driver.set_script_timeout(5)
+        self.driver.command_executor._client_config.timeout = 50
+        self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": _PLAYER_GUARD_SCRIPT})
+        self._mode(False)
+        self.driver.get("https://cg.163.com/")
+        try:
+            if self._state.exists():
+                self._load_saved_state()
+            else:
+                self._import_state()
+        except NeteaseCloudError as error:
+            if not allow_login or error.code != "invalid_state":
+                raise
+            self._cdp("Network.clearBrowserCookies", {})
+            self.driver.execute_script("localStorage.clear()")
+            self.log_warning("本机网易登录态无法读取，请在浏览器中重新登录")
+        self.driver.refresh()
+
+    def start_game_process(self, *, deadline=None):
+        with self._lock, self._browser_errors():
+            if self.driver:
+                return self._health()
+            try:
+                self._open_browser()
+                self._enter(deadline=deadline)
+                self._save_state()
+                return True
+            except BaseException:
+                self.close()
+                raise
+
+    def _load_saved_state(self):
+        self._apply_state(self._state)
+
+    def prepare_login(self, cancel, progress):
+        """GUI 的手动准备流程；不输入账号密码，不点击任何验证码按钮。"""
+        self._cancel = cancel
+        try:
+            self._open_browser(headless=False, allow_login=True)
+            progress("请在浏览器中登录网易账号；输入手机号后选择“密码登录”。登录后将进入普通区并使用免费时长。")
+            self._enter()
+            self._save_state()
+            progress("播放器已打开。请手动完成游戏内登录并进入主界面，再点击“完成并关闭浏览器”。")
+            # 给游戏内手动登录留出时间；始终有超时和取消出口。
+            until = time.monotonic() + max(30, float(self._value("netease_cloud_start_timeout", 180)))
+            while time.monotonic() < until:
+                self._sleep(1)
+                if interruption(self._text()) == "time_exhausted":
+                    self._raise_status("time_exhausted")
+            raise NeteaseCloudError("login_timeout", "网易登录准备已超时，浏览器已关闭；需要时可重新打开")
+        except NeteaseCloudError as error:
+            if error.code != "cancelled":
+                raise
+        except (WebDriverException, HTTPError):
+            raise NeteaseCloudError("browser_error", "网易登录窗口已关闭或连接失败，请重新打开登录准备") from None
+        finally:
+            self.close()
+            self._cancel = None
+
+    def _enter(self, *, deadline=None):
+        budget = max(30, float(self._value("netease_cloud_start_timeout", 180)))
+        deadline = deadline or time.monotonic() + budget
+        queue_started = None
+        queue_elapsed = 0
+        max_queue = max(1, float(self._value("netease_cloud_queue_timeout", 600)))
+        entered = False
+        mobile = False
+        stable_frames = 0
+        previous_time = None
+        next_click = 0
+        card_clicked = False
+        while True:
+            self._checkpoint()
+            now = time.monotonic()
+            waiting = queue_elapsed + (now - queue_started if queue_started is not None else 0)
+            if now >= deadline + waiting:
+                break
+            text = self._text()
+            status = interruption(text)
+            if status in ("time_exhausted", "rate_limited"):
+                self._raise_status(status)
+            if status == "queue":
+                if queue_started is None:
+                    queue_started = time.monotonic()
+                    self.log_info("网易星铁正在排队")
+                if queue_elapsed + time.monotonic() - queue_started >= max_queue:
+                    raise NeteaseCloudError("queue_timeout", "网易星铁排队超时，请稍后重试")
+                self._sleep(1)
+                continue
+            if queue_started is not None:
+                queue_elapsed += time.monotonic() - queue_started
+                queue_started = None
+            if "/run.html" in self.driver.current_url:
+                entered = True
+                if not mobile:
+                    self._mode(True)
+                    self.driver.refresh()
+                    mobile = True
+                    continue
+                self._dismiss_overlays()
+                video = self._video()
+                if video and video["ready"] >= 2 and video["width"] > 0:
+                    now_time = video["time"]
+                    stable_frames = stable_frames + 1 if previous_time is not None and now_time > previous_time else 0
+                    previous_time = now_time
+                    if stable_frames >= 3:
+                        self._geometry = video
+                        self._video_advanced = time.monotonic()
+                        self._last_video_time = now_time
+                        self.log_info("网易星铁播放器已就绪（安卓版 / touch_720）")
+                        return
+            elif time.monotonic() >= next_click:
+                if not self.driver.execute_script("return localStorage.getItem('NCG-token') || ''"):
+                    if self._headless:
+                        raise NeteaseCloudError("login_required", "网易登录态已失效，请在设置 › 运行方式 › 网易云游戏中重新准备登录或导入登录态")
+                    # 用户自己点击网站登录入口；不触碰任何登录/发码按钮。
+                    card_clicked = False
+                    self._sleep(1)
+                    continue
+                if not card_clicked and "请选择服务器" not in text:
+                    for close in self.driver.find_elements(By.CSS_SELECTOR, ".confirm-shade [class*=close]"):
+                        if close.is_displayed():
+                            close.click()
+                if "请选择服务器" in text:
+                    self._select_normal_server()
+                    # 有的账号选择区服后直接启动，有的仍需确认。
+                    self._sleep(.5)
+                    if "请选择服务器" in self._text():
+                        self._click("马上游玩")
+                elif "进入游戏" in text and "目前可限时体验" in text:
+                    self._record_duration(text)
+                    self._click("进入游戏")
+                elif not card_clicked and "正在打开" not in text:
+                    # 定位实际可见的游戏卡片，排除最近玩过里的隐藏按钮。
+                    buttons = self.driver.find_elements(By.CSS_SELECTOR, ".flex-box.position-dom")
+                    for card in buttons:
+                        if card.is_displayed() and "崩坏：星穹铁道" in card.text:
+                            for button in card.find_elements(By.CSS_SELECTOR, ".g-Btn"):
+                                if button.is_displayed():
+                                    button.click()
+                                    card_clicked = True
+                                    break
+                            break
+                next_click = time.monotonic() + 3
+            self._sleep(1)
+        raise NeteaseCloudError("player_timeout" if entered else "entry_timeout",
+                               "网易星铁未能在时限内输出连续视频帧，请检查登录、排队或网络")
+
+    def _select_normal_server(self):
+        # 文字不绑定选择事件；只点真正的单选框，并确认选中，避免误入默认高配区。
+        rows = self.driver.find_elements(By.CSS_SELECTOR, "li.serve_normal")
+        for row in rows:
+            if not row.is_displayed():
+                continue
+            radio = row.find_element(By.CSS_SELECTOR, ".serve_select")
+            if "on" not in (radio.get_attribute("class") or "").split():
+                radio.click()
+                self._sleep(.2)
+            if "on" not in (radio.get_attribute("class") or "").split():
+                break
+            # 对话框同时展示高配与普通区余额，只读取已选普通区。
+            self._record_duration(row.text)
+            return
+        raise NeteaseCloudError("server_unavailable", "未能确认网易普通区已选中，已停止进入游戏")
+
+    def _record_duration(self, text):
+        # 免费余额明确可见才允许启动；不点击任何会员/充值按钮。
+        if re.search(r"剩余\s*(?:小于|不足)\s*1\s*分钟", text):
+            raise NeteaseCloudError("time_insufficient", "网易剩余免费时长不足 1 分钟，已停止进入，请恢复免费时长后重试")
+        seconds = read_duration(text)
+        if seconds is None:
+            raise NeteaseCloudError("time_unknown", "未能读取网易剩余免费时长，停止进入游戏")
+        if seconds <= 0:
+            self._raise_status("time_exhausted")
+        self._free_deadline = time.monotonic() + seconds
+        self.log_info(f"网易可用体验/免费时长约 {seconds // 60} 分钟")
+
+    def _raise_status(self, status):
+        messages = {
+            "time_exhausted": "网易免费/体验时长已到或不足，已停止本次任务，请补充时长后重试",
+            "rate_limited": "网易提示操作过于频繁，已停止本次进入，请稍后重试",
+            "disconnected": "网易播放器连接中断，重连次数已用完，请检查网络后重试",
+        }
+        raise NeteaseCloudError(status, messages[status])
+
+    def _dismiss_overlays(self):
+        self._protect_player()
+        try:
+            for frame in self.driver.find_elements(By.CSS_SELECTOR, "iframe"):
+                if "/checkin/" not in (frame.get_attribute("src") or "") or not frame.is_displayed():
+                    continue
+                try:
+                    self.driver.switch_to.frame(frame)
+                    for close in self.driver.find_elements(By.CSS_SELECTOR, "button.pc_close"):
+                        if close.is_displayed():
+                            close.click()
+                finally:
+                    self.driver.switch_to.default_content()
+            self._click("我知道了")
+        except WebDriverException:
+            # 关闭中的 iframe 可能已被前端销毁，下次探测继续处理。
+            self.driver.switch_to.default_content()
+
+    def _protect_player(self):
+        # 重新确认样式，兼容页面刷新、重连以及前端重建节点/删除样式。
+        self.driver.execute_script(_PLAYER_GUARD_SCRIPT)
+
+    def _video(self):
+        return self.driver.execute_script("""
+            const v=document.querySelector('video'); if(!v) return null;
+            const r=v.getBoundingClientRect();
+            return {x:r.x,y:r.y,w:r.width,h:r.height,width:v.videoWidth,height:v.videoHeight,
+                    ready:v.readyState,time:v.currentTime};
+        """)
+
+    def _health(self):
+        now = time.monotonic()
+        if self._free_deadline is not None and now >= self._free_deadline:
+            self._raise_status("time_exhausted")
+        if now >= self._next_status:
+            self._next_status = now + 2
+            status = interruption(self._text())
+            if status in ("time_exhausted", "rate_limited"):
+                self._raise_status(status)
+            self._dismiss_overlays()
+            if status == "disconnected":
+                self._reconnect()
+                return False
+        video = self._video()
+        if video and video["ready"] >= 2 and video["time"] != self._last_video_time:
+            self._video_advanced = now
+            self._last_video_time = video["time"]
+        if now - self._video_advanced > 20:
+            self._reconnect()
+            return False
+        if not video or video["ready"] < 2 or video["w"] <= 0 or video["h"] <= 0:
+            return False
+        if abs(video["w"] / video["h"] - 16 / 9) > .01:
+            raise NeteaseCloudError("video_geometry", "网易播放器未以横屏 16:9 显示，停止输入")
+        self._geometry = video
+        return True
+
+    def _reconnect(self):
+        if self._reconnects >= 2:
+            self._raise_status("disconnected")
+        self._reconnects += 1
+        self._touch_down = False
+        self.log_warning(f"网易播放器掉线，尝试重连（{self._reconnects}/2）")
+        self._sleep(5)
+        if "自动退出" in self._text():
+            self._click("确定")
+            self._sleep(1)
+        if "/run.html" not in self.driver.current_url:
+            self._mode(False)
+            self.driver.get("https://cg.163.com/")
+            self._enter(deadline=time.monotonic() + 60)
+            return
+        self.driver.refresh()
+        until = time.monotonic() + 45
+        previous = None
+        while time.monotonic() < until:
+            self._sleep(1)
+            status = interruption(self._text())
+            if status in ("time_exhausted", "rate_limited"):
+                self._raise_status(status)
+            self._dismiss_overlays()
+            video = self._video()
+            if video and video["ready"] >= 2:
+                if previous is not None and video["time"] > previous:
+                    self._geometry = video
+                    self._last_video_time = video["time"]
+                    self._video_advanced = time.monotonic()
+                    return
+                previous = video["time"]
+        self._video_advanced = time.monotonic() - 21
+
+    def capture_frame(self, crop=(0, 0, 1, 1), *, prefer_frame=True, **_options):
+        with self._lock, self._browser_errors():
+            if not self.driver or not self._health():
+                return False
+            v = self._geometry
+            data = self._cdp("Page.captureScreenshot", {"format": "png", "fromSurface": True,
+                "clip": {"x": v["x"], "y": v["y"], "width": v["w"], "height": v["h"], "scale": 1}})
+            image = Image.open(BytesIO(base64.b64decode(data["data"]))).convert("RGB")
+            image = image.resize(RESOLUTION, Image.Resampling.LANCZOS)
+            x, y, w, h = crop
+            if not all(math.isfinite(n) for n in crop) or not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
+                raise ValueError("无效的截图裁剪区域")
+            left, top = int(x * 1280), int(y * 720)
+            right, bottom = min(1280, int((x + w) * 1280)), min(720, int((y + h) * 720))
+            return image.crop((left, top, right, bottom)), (left, top, right-left, bottom-top), 1
+
+    def get_input_handler(self):
+        from module.automation.adb_input import AdbInput
+        return AdbInput(self)
+
+    def _touch(self, action, x=None, y=None):
+        if action != "up":
+            if not all(math.isfinite(n) for n in (x, y)) or not (0 <= x < 1280 and 0 <= y < 720):
+                raise ValueError("触摸坐标超出 1280×720")
+            self._point = x, y
+        if action == "up" and not self._touch_down:
+            return True
+        v = self._geometry
+        points = [] if action == "up" else [{"x": v["x"] + self._point[0] * v["w"] / 1280,
+                                             "y": v["y"] + self._point[1] * v["h"] / 720, "id": 0}]
+        if action == "down":
+            self._protect_player()
+            point = points[0]
+            hit_video = self.driver.execute_script("""
+                const video = document.querySelector('video');
+                return !!video && document.elementFromPoint(arguments[0], arguments[1]) === video;
+            """, point["x"], point["y"])
+            if hit_video is not True:
+                raise NeteaseCloudError("input_obstructed",
+                    "网易播放器的目标位置被网页浮层遮挡，已停止输入，请关闭浮层后重试")
+        self._cdp("Input.dispatchTouchEvent", {
+            "type": {"down": "touchStart", "move": "touchMove", "up": "touchEnd"}[action],
+            "touchPoints": points})
+        self._touch_down = action != "up"
+        return True
+
+    def send_input(self, kind, **options):
+        from module.automation.input_base import begin_input_dispatch, input_deadline_reached
+        with self._lock, self._browser_errors():
+            if kind == "touch" and options["action"] == "up":
+                return self._touch("up") if self.driver else False
+            pause_ctl.checkpoint()
+            if not self.driver or input_deadline_reached(time.monotonic()) or not self._health():
+                return False
+            if not begin_input_dispatch(time.monotonic()):
+                return False
+            try:
+                if kind == "tap":
+                    self._touch("down", options["x"], options["y"])
+                    self._sleep(.08)
+                elif kind == "touch":
+                    return self._touch(options["action"], options.get("x"), options.get("y"))
+                elif kind == "swipe":
+                    start, end = options["points"]
+                    duration = options["duration_ms"] / 1000
+                    self._touch("down", *start)
+                    steps = max(1, math.ceil(duration / .025))
+                    for i in range(1, steps + 1):
+                        if input_deadline_reached(time.monotonic()):
+                            return False
+                        self._sleep(duration / steps)
+                        self._touch("move", *(start[j] + (end[j]-start[j])*i/steps for j in (0, 1)))
+                    self._sleep(options.get("hold_end_ms", 0) / 1000)
+                else:
+                    raise ValueError(kind)
+                return True
+            finally:
+                if kind != "touch":
+                    self._touch("up")
+
+    def get_window_handle(self):
+        return 1 if self.driver else 0
+
+    def get_resolution(self):
+        return RESOLUTION if self.driver else None
+
+    def is_game_running(self):
+        return self.driver is not None
+
+    def switch_to_game(self):
+        return self.is_game_running()
+
+    def copy(self, text):
+        raise NeteaseCloudError("clipboard_unsupported", "网易触屏后端暂不支持剪贴板，请手动完成游戏登录")
+
+    def describe_startup_error(self, error):
+        return NeteaseCloudError(getattr(error, "code", "startup_timeout"),
+                                "网易星铁尚未进入主界面，请检查游戏内是否需要登录或更新")
+
+    def close(self):
+        with self._lock:
+            if self.driver:
+                try:
+                    self._save_state()
+                except (WebDriverException, HTTPError, OSError, ValueError):
+                    pass
+                finally:
+                    try:
+                        self.driver.quit()
+                    except (WebDriverException, HTTPError):
+                        pass
+                    finally:
+                        self.driver = None
+                        self._touch_down = False
+            if self._lease is not None:
+                self._lease.__exit__(None, None, None)
+                self._lease = None
+
+    def stop_game(self):
+        self.close()
+        return True
+
+    def finish_run(self, *, graceful=True):
+        return self.stop_game()

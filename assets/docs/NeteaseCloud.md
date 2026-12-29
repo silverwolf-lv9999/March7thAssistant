@@ -1,0 +1,143 @@
+# 网易云游戏（实验性）
+
+独立后端 `netease` 使用桌面 Chromium、CDP 截图和触摸输入，复用安卓版 `touch_720` 日常任务。官方云游戏仍使用原来的 `cloud` 后端。
+
+已在 Linux 无头 Chromium 的普通区完成一次「回忆之蕾」实机验证：恢复登录、进入主界面、触屏导航、自动战斗、奖励结算及返回主界面均成功。**排队、自然到时和副本中断重连尚未完成实机验证，不建议长期无人值守使用。**
+
+## 在图形界面使用
+
+需要运行**本 fork 的源码或本 fork 构建的安装包**。上游现成安装包、容器镜像没有网易后端。
+
+1. 打开「设置 → 运行方式」，选择独立的「网易云游戏」卡片。首次配置向导也提供同一选项。切换后自动使用触屏任务，只显示清体力、每日实训、领取奖励和历战余响。
+2. 点击「打开浏览器准备登录」。在新开的 Chrome / Chromium 中手动登录网易账号。**输入手机号后选择“密码登录”，不要点击会发送验证码的“下一步”。**小助手不输入密码，也不自动发送验证码。
+3. 登录后会自动进入星铁普通区，**开始消耗免费时长**。如果游戏要求登录米哈游账号，请手动完成，并进入游戏主界面。网易账号与游戏账号是两套账号。
+4. 返回准备窗口，点「完成并关闭浏览器」。之后可启用「无窗口运行」，在任务页设置副本和次数，再启动任务。
+
+登录准备和任务不能同时使用同一浏览器资料；准备窗口关闭时会等待保存并退出浏览器。等待时间可以在网易设置中调整。网页验证码或安全验证需要本人处理。
+
+设置页的「登录态迁移」支持选择 JSON 导入、导出；可导入本功能导出的文件或 Playwright storage state。导入会替换当前数据目录的网易登录态，下次启动生效，也可用来切换网易账号。导出文件可以登录账号，请仅在自己的设备间私密传输。界面不显示文件正文或 token。
+
+## 源码与命令行运行
+
+使用项目要求的 Python 3.12+ 和运行依赖，安装 Chromium/Chrome；Selenium 需要匹配版本的驱动。可用环境变量 `MARCH7TH_BROWSER_PATH`、`MARCH7TH_DRIVER_PATH` 指定浏览器和驱动路径。
+
+在独立数据目录的 `config.yaml` 中设置：
+
+```yaml
+control_backend: netease
+ui_profile: touch_720
+browser_headless_enable: true
+netease_cloud_state_path: /绝对路径/state.json
+netease_cloud_start_timeout: 180
+netease_cloud_queue_timeout: 600
+
+# 只验证一次花萼，不继续清空体力。
+power_plan:
+  - ["拟造花萼（金）", "回忆之蕾", 1]
+power_plan_continue: false
+use_fuel: false
+use_reserved_trailblaze_power: false
+prefer_fuel_tickets: false
+borrow_enable: false
+instance_team_enable: false
+relic_bag_cleanup_enable: false
+```
+
+从项目根目录运行：
+
+```bash
+python main.py power --data-dir /绝对路径/网易测试数据目录 --non-interactive --after-finish None
+```
+
+项目原有首次使用确认仍适用；若返回退出码 3，须由用户在图形界面完成确认。
+
+`netease_cloud_state_path` 只用于首次导入。导入后，后端在数据目录的 `netease_cloud/` 下独立保存浏览器资料和权限为 `0600` 的 `state.json`；后续优先使用自己保存的状态。登录态失效时，使用 GUI 的登录准备或导入功能更新；更换配置中的首次导入路径不会覆盖已保存的状态。
+
+手机号输入后应选择“密码登录”，不要点击会发送短信的“下一步”。适配器不保存账号密码，也不自动发送验证码。网易登录与游戏内米哈游登录分别保存；若游戏仍需登录，须先手动完成。
+
+浏览器按以下顺序选择：环境变量指定的 Chrome / Chromium 和驱动；本程序已下载的集成 Chrome 与驱动；Selenium 自动发现或下载的 Chrome。网易模式不使用官方云游戏的 WebKit、Edge、缩放、付费时长和登录重启设置。源码部署建议预先安装 Chrome，受限网络中显式指定两个路径，避免首次下载失败。
+
+## Docker 部署
+
+在有桌面环境的电脑上先完成 GUI 的首次使用确认、网易及游戏登录准备，导出为 `netease-state.json`。在服务器上使用本 fork 的完整源码（包括子模块）：
+
+```bash
+git submodule update --init --recursive
+mkdir -p userdata
+```
+
+将桌面端已确认的 `config.yaml` 复制到 `userdata/config.yaml`，按需调整任务；将自己导出的 `netease-state.json` 私密传到仓库根目录。无需复制整个浏览器目录。确认文件存在后：
+
+```bash
+chmod 600 netease-state.json
+docker compose -f docker-compose.netease.yml build
+docker compose -f docker-compose.netease.yml up --abort-on-container-exit
+```
+
+独立的 [Compose 文件](../../docker-compose.netease.yml) 使用本 fork 构建，挂载持久数据和只读登录态，运行一次 `routine` 后退出，不自动循环重启。要测试一次副本，可将 `command` 的 `routine` 改成 `power` 并配置上面的单次计划。定时运行由宿主机安排，避免免费时长耗尽后不断重试。
+
+amd64 使用镜像构建时下载的集成 Chrome；arm64 使用现有镜像的 Chromium 和驱动环境变量。宿主机应能访问网易和游戏服务。无头容器不能处理首次游戏登录、安全验证或过期后的重新登录：遇到提示时，在桌面端重新准备并导出；停止容器后替换导入文件，删除 `userdata/netease_cloud/state.json`，再启动以重新导入。
+
+Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_NETEASE_CLOUD_STATE_PATH` 覆盖当前进程的运行方式及首次导入路径，不改写配置文件。启动、排队秒数也支持 `MARCH7TH_NETEASE_CLOUD_START_TIMEOUT`、`MARCH7TH_NETEASE_CLOUD_QUEUE_TIMEOUT`。环境变量生效期间，修改同名 GUI 设置不会覆盖环境变量。
+
+退出码 3 表示尚未完成项目原有首次使用确认，请回桌面端完成确认，再复制配置。通用“数据备份”和排查包不包含 `netease_cloud/`，迁移登录态请使用专门的导出功能。
+
+本次实际运行环境为 Linux amd64 源码版。Windows、macOS 和完整 Docker 镜像构建尚未实机验证；Compose 配置可独立校验，不等同于容器实测。
+
+## 行为与限制
+
+- 只选择普通区的实际单选框，并确认选中；只读取普通区显示的免费余额。高配区与普通区可能有不同的游戏登录状态。
+- 进入播放器后切换 Android UA、启用触摸、刷新，再将视频截图缩放到 1280×720。高配体验区曾出现视频与输入分辨率不一致，本后端不自动选择该区。
+- 自动隐藏网易左侧悬浮球及其角标，并关闭这些控件的触摸响应，避免挡住游戏按钮或干扰识别。规则仅作用于网易播放器，刷新、重连和控件重新创建后仍会应用；不改变账号的原生悬浮球设置。
+- 每次触摸开始前检查实际命中元素。目标位置被其他网页弹窗或已展开的网易菜单挡住时，以 `input_obstructed` 停止输入并提示处理；不会隐藏时长、排队或掉线对话框。仍允许结束已有触摸，避免卡住按压。
+- 排队有等待上限；剩余时长无法确认、免费时长不足一分钟、真正到时或操作频繁时停止，不自动购买会员或时长。“不足 2 分钟”属于预告，不按已到时处理。
+- 视频停滞或连接中断最多尝试重连两次。此恢复逻辑仍需更多实机验证；它不保证副本中途断线后能恢复战斗。
+- 仅开放已有触屏日常任务；桌面专用任务不可用。任务结束会关闭测试浏览器。
+
+登录态、浏览器资料和截图应放在源码仓库之外，不要分享 token 或提交到版本控制。
+
+## 本次验证
+
+2026-12-29，Linux 无头 Chromium：连续清晰视频、Android UA 触摸、网易持久登录均通过验证。发现并修复普通区文字点击无效、读取到其他区余额、两分钟预告误判到时，以及驱动 HTTP 等待短于页面加载等待的问题。
+
+2026-12-29 首次调用 `tasks.game.start_game()` 尝试启动单次副本测试时遇到驱动读取超时；修正后普通区仅剩“小于 1 分钟”免费时长，停止进入。
+
+2026-12-30 北京时间 00:01 开始定时实机验证，检测到普通区免费时长恢复为 30 分钟。使用独立数据目录、保存的登录态和正式 `tasks.game.start_game()` / `tasks.touch.power.run()` 流程，完成「拟造花萼（金）· 回忆之蕾」1 次挑战。日志确认二倍速与自动战斗开启，结算截图显示“挑战成功”、战斗耗时 15 秒、挑战波次 1，结算后开拓力为 193/300。随后退出关卡并返回主界面，00:03:59 关闭浏览器。未使用体力补充或付费时长。
+
+本次为任务模块集成验证，未验证完整 CLI 启动流程；自然排队、自然时长耗尽和副本中断重连也尚未完成实机验证。截图、日志和结果记录保存在源码仓库外。
+
+同日补充悬浮球实机验证：先复现点击左侧浮球打开菜单；启用防护后，在原位置点按和滑动均命中游戏视频，菜单未打开。页面刷新后规则仍然生效，删除样式后也会在下次输入前恢复。注入临时遮挡层时输入明确返回 `input_obstructed`，网络状态提示保持显示；正式触屏流程从主界面进入手机菜单再返回成功。本次未刷额外副本，验证后已关闭浏览器。
+
+补齐 GUI 后再次用迁移导出的登录态在 Linux amd64 无头 Chrome 复查：61.4 秒进入播放器，连续取得三张 1280×720 截图，视频时间持续推进，游戏启动警告文字清晰可读。随后关闭浏览器，没有额外运行副本。主界面、战斗和结算的实机验证仍为上述 00:01 的一次任务流程。
+
+主回归共 **511 项通过、43 项因平台条件跳过**，涵盖真实离线 Chromium、Qt 设置页与向导、文档锚点、帮助搜索、配置优先级、账号隔离，以及官方云游戏 / ADB / PlayCover 调度回归。独立 Docker Compose 配置校验通过，未构建运行完整镜像。
+
+收尾补充回归 **145 项通过、1 项跳过**（与主回归有重叠），验证主窗口启动入口、运行报告中的网易名称、设置导航、截图失败提示及原有图形设置。CLI 的 `--list --json` 在网易环境变量下也只列出支持的任务。
+
+离线浏览器回归测试位于 `tests/test_module/test_netease_cloud_browser.py`，显式设置 `MARCH7TH_DRIVER_PATH` 后运行；未指定时跳过，不会自动下载驱动或访问网易。覆盖浮球子元素、移动和重建、时长/掉线提示保留及触摸阻挡。其他回归覆盖登录态筛选、原子保存、会话锁、排队上限、重连次数、Qt 登录准备取消、导入导出、运行方式切换和向导任务范围。单元测试模拟异常场景，不代替自然排队、到时、断线的实机验证。
+
+开发验证示例（先安装项目 `dev` 依赖；Qt 可使用 `QT_QPA_PLATFORM=offscreen`）：
+
+```bash
+python -m pytest tests/test_module/test_netease_cloud.py tests/test_module/test_netease_session.py tests/test_module/test_run_mode_visibility.py tests/test_app/test_netease_cards.py tests/test_app/test_setup_dialog.py tests/test_app/test_settings_registry_ui.py -q
+docker compose -f docker-compose.netease.yml config --quiet
+```
+
+## Fork 发布与回滚
+
+保留上游 LICENSE、署名和子模块引用。提交源码、测试和文档即可；账号、登录态、浏览器资料、配置、截图和验证日志均不应入库。Git 和 Docker 的忽略规则已覆盖 `netease_cloud/`、默认导出名 `netease-state*.json` 和原有 `userdata/`；自行改名或改数据目录时仍需检查提交清单。
+
+当前上游更新器仍指向上游发行仓库。使用本 fork 期间可设置 `check_update: false`，避免更新提示引导覆盖；正式发布自己的安装包前，需将 `module/update/version_check.py` 的发行仓库和发布工作流设置为自己的 fork。不要向上游的自动更新渠道发布本 fork 的包。
+
+切回原 `control_backend` 即可停用网易后端；独立数据目录可以单独备份或删除。
+
+本功能涉及的文件如下；官方 `module/game/cloud.py` 与 `module/automation/cdp_input.py` 没有改动。
+
+| 范围 | 文件 |
+| --- | --- |
+| 独立后端与登录态 | `module/game/netease_cloud.py`、`module/game/netease_session.py` |
+| GUI 与首次配置 | `app/card/netease_setting_cards.py`、`app/content/backend.py`、`app/content/settings/run_mode.py`、`app/content/setup_model.py`、`app/pages/run_mode.py`、`app/setup/steps.py`、`app/main_window.py`、`app/run/report.py` |
+| 配置、任务与显示注册 | `assets/config/config.example.yaml`、`module/config/config.py`、`module/config/platform.py`、`module/connection_values.py`、`module/content_pages.py`、`module/content_visibility.py`、`module/game/__init__.py`、`module/automation/automation.py`、`module/search/setting_text.py`、`module/settings_registry.py`、`tasks/game/__init__.py`、`utils/tasks.py` |
+| 部署、文档与忽略规则 | `docker-compose.netease.yml`、`.gitignore`、`.dockerignore`、`README.md`、`assets/docs/NeteaseCloud.md`、`assets/docs/Docker.md`、`assets/docs/_sidebar.md`、`module/docs/catalog.py` |
+| 新增测试 | `tests/test_module/test_netease_cloud.py`、`tests/test_module/test_netease_cloud_browser.py`、`tests/test_module/test_netease_session.py`、`tests/test_app/test_netease_cards.py` |
+| 扩展现有回归 | `tests/test_module/test_run_mode_visibility.py`、`tests/test_app/test_adb_service.py`、`tests/test_app/test_settings_registry_ui.py`、`tests/test_app/test_setup_dialog.py`、`tests/test_app/test_setup_model.py`、`tests/test_app/test_playcover_gui.py`、`tests/test_app/test_task_launch_notices.py`、`tests/test_app/test_report_dialog.py`、`tests/test_app/test_navigation.py` |

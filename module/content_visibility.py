@@ -38,7 +38,7 @@ class Visibility:
         windows = (platform or sys.platform) == "win32"
         in_app_update = supports_in_app_update(platform)
         backend, profile = configured_backend(config), configured_profile(config)
-        invalid_backend = backend not in ("cloud", "adb", "local", "playcover")
+        invalid_backend = backend not in ("cloud", "adb", "local", "playcover", "netease")
         if invalid_backend:
             backend = "local" if windows else "cloud"
         invalid_profile = profile not in ("pc_1080", "touch_720")
@@ -60,6 +60,8 @@ class Visibility:
             return False
         if self.twin and item.id == "script_path":
             return False
+        if item.page == "run_mode" and item.section == "browser":
+            return self.backend == "cloud" or (self.backend == "netease" and item.id == "browser_headless_enable")
         if item.page == "run_mode" and item.section == "cloud" and self.backend != "cloud":
             return self.adb_cloud and item.id in CLOUD_APP_SETTINGS
         if item.page == "run_mode" and item.section == "cloud":
