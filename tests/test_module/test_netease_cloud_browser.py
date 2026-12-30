@@ -1,6 +1,7 @@
-"""显式指定 MARCH7TH_DRIVER_PATH 时，用离线 Chromium 验证悬浮窗与触摸命中。"""
+"""显式指定 MARCH7TH_DRIVER_PATH 时，用离线 Chromium 验证悬浮窗、触摸和剪贴板。"""
 import os
 from types import SimpleNamespace
+from unittest.mock import Mock
 from urllib.parse import quote
 
 import pytest
@@ -97,3 +98,48 @@ def test_guard_is_scoped_to_netease_player(player):
     player._protect_player()
     assert player.driver.execute_script("return document.getElementById('m7a-netease-float-guard')") is None
     assert player.driver.execute_script("return document.elementFromPoint(8,370).tagName") == "SPAN"
+
+
+def test_clipboard_only_dispatches_codes_and_dismisses_reverse_prompt(player, monkeypatch):
+    browser = player.driver
+    browser.execute_script("""
+        window.sent = [];
+        window.copied = 0;
+        const app = document.querySelector('#app');
+        window.promptForCopy = message => {
+            const shade = document.createElement('div');
+            shade.className = 'confirm-shade';
+            shade.innerHTML = '<div class="run_clipborad"><div class="cofirm-msg"></div><button>复制</button></div>';
+            shade.querySelector('.cofirm-msg').textContent = message;
+            shade.querySelector('button').onclick = () => copied++;
+            shade.onclick = e => { if (e.target === shade) shade.remove(); };
+            app.appendChild(shade);
+        };
+        window.videoPlayer = {
+            $options: {name: 'pvideo'}, $el: app.querySelector('.video'), gameType: 'mobile',
+            setMobilePasteToCloud() {},
+            socketSend(kind, payload) {
+                sent.push([kind, payload.cmd]);
+                promptForCopy('粘贴板有新内容，是否需要复制到手机上');
+            }
+        };
+        app.__vue__ = {$children: [videoPlayer]};
+    """)
+    # 直接运行正式脚本，先确认离线页被拒绝，再为脚本单独模拟播放器的地址。
+    assert browser.execute_script(netease._CLIPBOARD_SCRIPT, "REJECT") == "unavailable"
+    driver = Mock(current_url="https://cg.163.com/run.html?test")
+    location = "const location = {origin: 'https://cg.163.com', pathname: '/run.html'};"
+    driver.execute_script.side_effect = lambda script, *args: browser.execute_script(location + script, *args)
+    monkeypatch.setattr(player, "driver", driver)
+    monkeypatch.setattr(player, "_health", lambda: True)
+    assert player.copy("中文码") is True
+    assert player.copy("AB12cd") is True
+    browser.execute_script("promptForCopy('粘贴板有新内容，是否需要复制到云端')")
+    assert player.copy("STALE") is False
+    browser.execute_script("promptForCopy('剩余时长不足')")
+    assert player.copy("BLOCKED") is False
+    assert browser.execute_script("return !!document.querySelector('.run_clipborad')")
+    browser.execute_script("document.querySelector('.run_clipborad').parentElement.remove(); videoPlayer.gameType='pc'")
+    assert player.copy("PC") is False
+    assert browser.execute_script("return sent") == [["input", "29 中文码"], ["input", "29 AB12cd"]]
+    assert browser.execute_script("return copied") == 0

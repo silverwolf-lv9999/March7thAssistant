@@ -12,7 +12,7 @@ import pytest
 from module.game import netease_cloud as netease
 from module.config.platform import get_control_backend, get_ui_profile
 from module.connection_values import is_touch_device
-from utils.tasks import task_is_supported
+from utils.tasks import supported_tasks, task_is_supported
 
 
 @pytest.fixture
@@ -32,7 +32,10 @@ def test_independent_backend_uses_touch_tasks():
     assert is_touch_device("netease")
     assert task_is_supported("daily", cfg)
     assert task_is_supported("power", cfg)
-    assert not task_is_supported("redemption", cfg)
+    assert task_is_supported("redemption", cfg)
+    assert not task_is_supported("adb_check", cfg)
+    adb = SimpleNamespace(control_backend="adb", ui_profile="touch_720")
+    assert supported_tasks(cfg) == supported_tasks(adb)
     assert not task_is_supported("fight", cfg)
 
 
@@ -215,6 +218,55 @@ def entry_clock(controller, monkeypatch, *, queue_timeout=10):
     controller.cfg = SimpleNamespace(get_value=lambda key, default=None: queue_timeout if key == "netease_cloud_queue_timeout" else default)
     controller.driver = Mock(current_url="https://cg.163.com/run.html")
     return clock
+
+
+@pytest.mark.parametrize("url", ["https://example.org/run.html", "https://cg.163.com/", "https://cg.163.com/run.html.fake"])
+def test_clipboard_code_never_sent_outside_player(controller, monkeypatch, url):
+    entry_clock(controller, monkeypatch)
+    controller.driver.current_url = url
+    monkeypatch.setattr(controller, "_health", lambda: True)
+    assert controller.copy("TEST") is False
+    controller.driver.execute_script.assert_not_called()
+
+
+@pytest.mark.parametrize("text", ["", "x\ny", None, "CODE;1", "a" * 65])
+def test_clipboard_rejects_invalid_code_before_dispatch(controller, text):
+    controller.driver = Mock()
+    assert controller.copy(text) is False
+    controller.driver.execute_script.assert_not_called()
+
+
+def test_clipboard_needs_new_echo_and_its_disappearance(controller, monkeypatch):
+    clock = entry_clock(controller, monkeypatch)
+    monkeypatch.setattr(controller, "_health", lambda: True)
+    run = controller.driver.execute_script
+    run.side_effect = lambda *args: "sent" if len(args) == 2 else "clear"
+    assert controller.copy("CODE1") is False
+    assert 4 <= clock[0] < 4.5
+    assert sum(len(call.args) == 2 for call in run.call_args_list) == 1
+    run.side_effect = ["echo", "sent", "clear", "echo", "clear"]
+    assert controller.copy("CODE2") is False  # 写入前就存在的提示
+    assert controller.copy("CODE3") is True
+
+
+def test_clipboard_aborts_on_deadline_reconnect_or_expiration(controller, monkeypatch):
+    from module.automation.input_base import limit_input_deadline
+
+    entry_clock(controller, monkeypatch)
+    run = controller.driver.execute_script
+    run.return_value = "sent"
+    with monkeypatch.context() as patch:
+        health = Mock(side_effect=[True, True, False])
+        patch.setattr(controller, "_health", health)
+        with limit_input_deadline(.1):
+            assert controller.copy("FIRST") is False
+        assert controller.copy("SECOND") is False
+    assert run.call_count == 2
+    controller._free_deadline = 0
+    with pytest.raises(netease.NeteaseCloudError) as caught:
+        controller.copy("THIRD")
+    assert caught.value.code == "time_exhausted"
+    assert run.call_count == 2
 
 
 def test_queue_has_its_own_budget_and_leaves_time_for_player(controller, monkeypatch):

@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import sys
 
-from module.connection_values import configured_backend, configured_profile, is_touch_device
+from module.connection_values import configured_backend, configured_profile, is_touch_device, supports_touch_redemption
 from module.content_pages import PAGE_BY_ID
 from module.game_clients import find_game_client
 from module.update.capabilities import supports_in_app_update
@@ -82,7 +82,7 @@ class Visibility:
             return False
         if self.touch and item.id in BUILD_TARGET_SETTINGS and not is_touch_device(self.backend):
             return False
-        if self.touch and item.id == "reward_redemption_code_enable" and self.backend != "adb":
+        if self.touch and item.id == "reward_redemption_code_enable" and not supports_touch_redemption(self.backend):
             return False
         if item.id in {"currencywarsStrategyCard", "currencywars_strategy", "currencywars_investment_priority",
                        "currencywars_unfinished_match", "currencywars_inmatch_guide"}:
@@ -101,7 +101,7 @@ class Visibility:
         if key in ("unlock_fps", "cloud_touch"):
             return not is_touch_device(self.backend)
         if key == "redemption":
-            return self.backend == "adb" or not self.touch
+            return not self.touch or supports_touch_redemption(self.backend)
         if key == "character_export":
             return not self.touch and not is_touch_device(self.backend)
         if key == "screen_test":

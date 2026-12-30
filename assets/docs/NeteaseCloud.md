@@ -17,6 +17,16 @@
 
 设置页的「登录态迁移」支持选择 JSON 导入、导出；可导入本功能导出的文件或 Playwright storage state。导入会替换当前数据目录的网易登录态，下次启动生效，也可用来切换网易账号。导出文件可以登录账号，请仅在自己的设备间私密传输。界面不显示文件正文或 token。
 
+## 兑换码
+
+网易普通区使用国服兑换码。桌面版网易模式与 ADB 触屏模式开放相同的游戏任务。网易通过 Chromium 控制云手机，无需连接实体手机，也不提供 ADB 设备自检或国际服切换。
+
+- 手动兑换时，打开「工具箱 → 兑换码」，每行填写一条，也可点「获取最新兑换码」。开始后会在游戏内实际提交。
+- 自动兑换时，在「领取奖励」中勾选「兑换码」，并启用领取奖励。日常流程会获取有效国服码，跳过已处理记录。升级后原有开关会生效，如不希望自动提交，请先取消勾选。
+- 命令行单独运行时，先在同一数据目录配置 `redemption_code` 列表，再运行 `python main.py redemption --data-dir /绝对路径/网易测试数据目录 --non-interactive --after-finish None`。
+
+小助手只向网易星铁播放器传入当前兑换码，支持中文、英文字母和数字。它不读取本机剪贴板，也不将云手机内容复制回本机。检测到反向复制提示时会点背景关闭。网易网页改版、剪贴板更新未确认、输入框文字无法核对时，会跳过当前码并保留重试机会。每条码每次尝试最多点击一次提交。只有游戏给出明确结果才会记录为已处理，兑换成功后会尝试领取邮件奖励。
+
 ## 源码与命令行运行
 
 使用项目要求的 Python 3.12+ 和运行依赖，安装 Chromium/Chrome；Selenium 需要匹配版本的驱动。可用环境变量 `MARCH7TH_BROWSER_PATH`、`MARCH7TH_DRIVER_PATH` 指定浏览器和驱动路径。
@@ -114,7 +124,9 @@ Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_
 
 收尾补充回归 **145 项通过、1 项跳过**（与主回归有重叠），验证主窗口启动入口、运行报告中的网易名称、设置导航、截图失败提示及原有图形设置。CLI 的 `--list --json` 在网易环境变量下也只列出支持的任务。
 
-离线浏览器回归测试位于 `tests/test_module/test_netease_cloud_browser.py`，显式设置 `MARCH7TH_DRIVER_PATH` 后运行；未指定时跳过，不会自动下载驱动或访问网易。覆盖浮球子元素、移动和重建、时长/掉线提示保留及触摸阻挡。其他回归覆盖登录态筛选、原子保存、会话锁、排队上限、重连次数、Qt 登录准备取消、导入导出、运行方式切换和向导任务范围。单元测试模拟异常场景，不代替自然排队、到时、断线的实机验证。
+同日用普通区无头 Chromium 从主界面进入手机菜单和兑换框，分三次写入、粘贴并识别了大写字母加数字、中文、小写字母加数字。三次均出现网易“复制到手机上”提示，点背景关闭后可以正常粘贴。验证后取消兑换、返回主界面并关闭浏览器。没有向游戏提交测试码。正式任务的文字核对用这三组游戏画面离线回放，兑换结果和邮件领取使用模拟测试。
+
+离线浏览器回归测试位于 `tests/test_module/test_netease_cloud_browser.py`，显式设置 `MARCH7TH_DRIVER_PATH` 后运行；未指定时跳过，不会自动下载驱动或访问网易。覆盖浮球子元素、移动和重建、时长/掉线提示保留、触摸阻挡和剪贴板转移。其他回归覆盖登录态筛选、原子保存、会话锁、排队上限、重连次数、Qt 登录准备取消、导入导出、运行方式切换和向导任务范围。单元测试模拟异常场景，不代替自然排队、到时、断线的实机验证。
 
 开发验证示例（先安装项目 `dev` 依赖；Qt 可使用 `QT_QPA_PLATFORM=offscreen`）：
 
@@ -138,6 +150,7 @@ docker compose -f docker-compose.netease.yml config --quiet
 | 独立后端与登录态 | `module/game/netease_cloud.py`、`module/game/netease_session.py` |
 | GUI 与首次配置 | `app/card/netease_setting_cards.py`、`app/content/backend.py`、`app/content/settings/run_mode.py`、`app/content/setup_model.py`、`app/pages/run_mode.py`、`app/setup/steps.py`、`app/main_window.py`、`app/run/report.py` |
 | 配置、任务与显示注册 | `assets/config/config.example.yaml`、`module/config/config.py`、`module/config/platform.py`、`module/connection_values.py`、`module/content_pages.py`、`module/content_visibility.py`、`module/game/__init__.py`、`module/automation/automation.py`、`module/search/setting_text.py`、`module/settings_registry.py`、`tasks/game/__init__.py`、`utils/tasks.py` |
+| 兑换码 | `app/toolbox/redemption.py`、`module/overview/plan.py`、`tasks/daily/redemption.py`、`tests/test_app/test_tools_layout.py`、`tests/test_app/test_tools_redemption.py`、`tests/test_tasks/test_adb_redemption.py` |
 | 部署、文档与忽略规则 | `docker-compose.netease.yml`、`.gitignore`、`.dockerignore`、`README.md`、`assets/docs/NeteaseCloud.md`、`assets/docs/Docker.md`、`assets/docs/_sidebar.md`、`module/docs/catalog.py` |
 | 新增测试 | `tests/test_module/test_netease_cloud.py`、`tests/test_module/test_netease_cloud_browser.py`、`tests/test_module/test_netease_session.py`、`tests/test_app/test_netease_cards.py` |
 | 扩展现有回归 | `tests/test_module/test_run_mode_visibility.py`、`tests/test_app/test_adb_service.py`、`tests/test_app/test_settings_registry_ui.py`、`tests/test_app/test_setup_dialog.py`、`tests/test_app/test_setup_model.py`、`tests/test_app/test_playcover_gui.py`、`tests/test_app/test_task_launch_notices.py`、`tests/test_app/test_report_dialog.py`、`tests/test_app/test_navigation.py` |

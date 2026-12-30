@@ -61,6 +61,31 @@ _PLAYER_GUARD_SCRIPT = (
     + _FLOAT_GUARD_SCRIPT + "}"
 )
 
+# 只向网易安卓版播放器传入本次兑换码。29 是网页“复制到云端”使用的剪贴板输入。
+# 云端变更后会反向询问是否复制回本机。只点该提示的背景，不授予本机剪贴板权限。
+_CLIPBOARD_SCRIPT = """
+if (window !== window.top || location.origin !== 'https://cg.163.com' || location.pathname !== '/run.html')
+    return 'unavailable';
+const player = document.querySelector('#app')?.__vue__?.$children?.find(c => c.$options?.name === 'pvideo');
+if (player?.gameType !== 'mobile' || typeof player.setMobilePasteToCloud !== 'function'
+        || typeof player.socketSend !== 'function' || !player.$el?.contains(document.querySelector('video')))
+    return 'unavailable';
+const dialog = document.querySelector('.confirm-shade > .run_clipborad');
+if (dialog) {
+    const message = dialog.querySelector('.cofirm-msg')?.textContent.trim();
+    const echo = message === '粘贴板有新内容，是否需要复制到手机上';
+    if (!echo && message !== '粘贴板有新内容，是否需要复制到云端') return 'unavailable';
+    dialog.parentElement.click();
+    return echo ? 'echo' : 'dismissed';
+}
+if (!arguments.length) return 'clear';
+try {
+    return player.socketSend('input', {cmd: '29 ' + arguments[0]}) === false ? 'unavailable' : 'sent';
+} catch {
+    return 'unavailable';
+}
+"""
+
 
 class NeteaseCloudError(WebCloudError):
     """保留明确的网易状态，不将失败伪装为可用画面。"""
@@ -590,7 +615,40 @@ class NeteaseCloudController(GameControllerBase):
         return self.is_game_running()
 
     def copy(self, text):
-        raise NeteaseCloudError("clipboard_unsupported", "网易触屏后端暂不支持剪贴板，请手动完成游戏登录")
+        """只在云手机报告剪贴板更新并关闭提示后允许粘贴，内容由兑换任务核对。"""
+        from module.automation.input_base import begin_input_dispatch, input_deadline_reached
+
+        if not isinstance(text, str) or not re.fullmatch(r"[A-Za-z0-9\u4e00-\u9fff]{1,64}", text):
+            return False
+        with self._lock, self._browser_errors():
+            self._checkpoint()
+            if not self.driver or input_deadline_reached(time.monotonic()) or not self._health():
+                return False
+            if not re.match(r"https://cg\.163\.com/run\.html(?:[?#]|$)", self.driver.current_url):
+                return False
+            if not begin_input_dispatch(time.monotonic()):
+                return False
+            if self.driver.execute_script(_CLIPBOARD_SCRIPT, text) != "sent":
+                self.log_warning("网易云手机剪贴板不可用，已跳过当前兑换码")
+                return False
+
+            # 等待本次写入引起的反向提示及其关闭动画。掉线重连后不沿用上次的回执。
+            echoed = False
+            until = time.monotonic() + 4
+            while time.monotonic() < until:
+                self._sleep(.2)
+                if input_deadline_reached(time.monotonic()) or not self._health():
+                    return False
+                state = self.driver.execute_script(_CLIPBOARD_SCRIPT)
+                if state == "clear" and echoed:
+                    return not input_deadline_reached(time.monotonic())
+                if state == "echo":
+                    echoed = True
+                    self._sleep(.3)
+                elif state not in ("clear", "dismissed"):
+                    break
+            self.log_warning("未能确认网易云手机剪贴板更新，已跳过当前兑换码")
+            return False
 
     def describe_startup_error(self, error):
         return NeteaseCloudError(getattr(error, "code", "startup_timeout"),
