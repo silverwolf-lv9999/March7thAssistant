@@ -12,6 +12,7 @@ def state():
     return {"cookies": [
         {"name": "session", "value": "test-cookie-only", "domain": ".163.com", "path": "/"},
         {"name": "unrelated", "value": "discard", "domain": "example.org", "path": "/"},
+        {"name": "unrelated", "value": "discard", "domain": "mail.163.com", "path": "/"},
     ], "origins": [
         {"origin": session.ORIGIN, "localStorage": [{"name": "NCG-token", "value": "test-only"}]},
         {"origin": "https://example.org", "localStorage": [{"name": "private", "value": "discard"}]},

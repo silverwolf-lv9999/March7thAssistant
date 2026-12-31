@@ -48,7 +48,7 @@ class FakeSetupModel(setup.SetupModel):
         self.calls = []
 
     def backends(self):
-        # 默认按 Windows 的三张卡片布局测试；windows=False 时本地客户端置灰，相当于 Linux。
+        # 默认按 Windows 的运行方式布局测试；windows=False 时本地客户端置灰，相当于 Linux。
         return tuple(replace(o, available=self.windows) if o.value == "local" else o for o in options(self.platform))
 
     def backend(self):
@@ -606,13 +606,23 @@ def test_run_mode_summary_names_backends_hidden_on_this_platform():
     assert setup.SetupModel.step_text(model, "run_mode") == ("PlayCover", "success")
 
 
-def test_netease_wizard_uses_own_login_controls_and_touch_tasks(panel, qtbot):
-    model, dialog = panel("netease")
+@pytest.mark.parametrize("lang", ["zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR"])
+def test_netease_wizard_uses_own_login_controls_and_touch_tasks(panel, qtbot, compiled_locales, lang, monkeypatch, request):
+    original = localization.get_current_language()
+    monkeypatch.setattr(localization, "_locale_dir", str(compiled_locales))
+    request.addfinalizer(lambda: localization.load_language(original))
+    localization.load_language(lang)
+    _, dialog = panel("netease")
     assert dialog.currentStep().cards["netease"].isSelected()
     click(qtbot, dialog.nextButton)
     game = dialog.currentStep()
     assert game.titleLabel.text() == tr("准备网易云游戏")
-    assert hasattr(game.page(), "loginCard") and hasattr(game.page(), "stateCard")
+    QApplication.processEvents()
+    for card in (game.page().loginCard, game.page().stateCard):
+        assert card.width() <= game.scroll.viewport().width()
+        assert card.contentLabel.height() >= card.contentLabel.heightForWidth(card.contentLabel.width())
+        for button in card.findChildren(QPushButton):
+            assert button.isVisible() and button.width() >= button.sizeHint().width()
     assert not hasattr(game.page(), "browserCombo")
     click(qtbot, dialog.nextButton)
     assert set(dialog.currentStep().tiles) == {"power", "daily", "reward", "echo"}

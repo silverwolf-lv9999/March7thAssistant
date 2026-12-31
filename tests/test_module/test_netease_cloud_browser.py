@@ -54,6 +54,18 @@ def player(browser):
         controller.driver = None
 
 
+def test_navigation_during_import_cannot_write_to_another_page(player, monkeypatch):
+    # 模拟起初地址正确，但实际执行写入时已换页。离线页无法访问 localStorage。
+    driver = Mock(current_url="https://cg.163.com/")
+    driver.execute_script.side_effect = player.driver.execute_script
+    monkeypatch.setattr(player, "driver", driver)
+    monkeypatch.setattr(netease.session, "read_state", lambda _: {"cookies": [], "origins": [{"localStorage": []}]})
+    with pytest.raises(netease.NeteaseCloudError) as caught:
+        player._apply_state(None)
+    assert caught.value.code == "unexpected_origin"
+    driver.execute_script.assert_called_once()
+
+
 def test_float_and_badge_become_transparent_to_touch(player):
     driver = player.driver
     assert driver.execute_script("return document.elementFromPoint(8,370).tagName") == "SPAN"

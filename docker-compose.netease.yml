@@ -1,4 +1,4 @@
-# 从本 fork 的源码构建；先按 assets/docs/NeteaseCloud.md 完成登录准备和配置。
+# 从当前源码构建。先按 assets/docs/NeteaseCloud.md 完成登录准备和配置。
 services:
   netease:
     build: .
@@ -20,5 +20,5 @@ services:
       MARCH7TH_BROWSER_HEADLESS_ENABLE: "true"
       MARCH7TH_NETEASE_CLOUD_STATE_PATH: /run/secrets/netease-state.json
       MARCH7TH_AFTER_FINISH: "None"
-    command: ["python", "main.py", "routine", "--non-interactive", "--after-finish", "None"]
+    command: ["python", "main.py", "main", "--non-interactive", "--after-finish", "None"]
     restart: "no"

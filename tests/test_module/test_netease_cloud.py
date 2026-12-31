@@ -215,12 +215,22 @@ def test_state_import_ignores_unrelated_origins(controller, tmp_path):
         {"origin": "https://example.com", "localStorage": []},
     ]}), encoding="utf-8")
     controller.cfg = SimpleNamespace(get_value=lambda key, default=None: str(source) if key == "netease_cloud_state_path" else default)
-    controller.driver = Mock()
+    controller.driver = Mock(current_url="https://cg.163.com/")
+    controller.driver.execute_script.return_value = True
     controller._import_state()
     cookies = controller.driver.execute_cdp_cmd.call_args.args[1]["cookies"]
     assert [item["domain"] for item in cookies] == [".163.com"]
     controller.driver.execute_script.assert_called_once()
     controller.driver.get.assert_not_called()
+
+
+def test_state_import_stops_before_reading_data_on_other_sites(controller, tmp_path):
+    controller.driver = Mock(current_url="https://example.org/")
+    with pytest.raises(netease.NeteaseCloudError) as caught:
+        controller._apply_state(tmp_path / "missing.json")
+    assert caught.value.code == "unexpected_origin"
+    controller.driver.execute_cdp_cmd.assert_not_called()
+    controller.driver.execute_script.assert_not_called()
 
 
 def entry_clock(controller, monkeypatch, *, queue_timeout=10):

@@ -20,7 +20,7 @@ DETAILS = {"local": "在这台电脑上运行 PC 版游戏，支持全部任务�
            "cloud": "在浏览器中运行云游戏，可以无窗口运行，也能用 Docker 部署。",
            "adb": "通过 ADB 连接手机或模拟器，支持清体力、每日实训、领奖和历战余响。",
            "playcover": "通过 PlayCover 在 Mac 上运行 iOS 版游戏，支持清体力、每日实训、领奖和历战余响。",
-           "netease": "通过网易云游戏普通区运行安卓版，支持清体力、每日实训、领奖和历战余响。"}
+           "netease": "通过网易云游戏普通区运行安卓版，支持清体力、每日实训、领奖、历战余响和兑换码。"}
 CONNECTION_KEYS = {"control_backend", "cloud_game_enable", "ui_profile"}
 
 

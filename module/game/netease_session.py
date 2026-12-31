@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from module.localization import tr
 from utils import paths
 from utils.data_files import data_lock
 
@@ -30,11 +31,11 @@ def session_lock(directory=None):
         with data_lock(directory, timeout=0, name=".netease.lock"):
             yield
     except TimeoutError:
-        raise ValueError("网易浏览器正在使用中，请先结束任务或关闭登录准备窗口") from None
+        raise ValueError(tr("网易浏览器正在使用中，请先结束任务或关闭登录准备窗口")) from None
 
 
 def filtered_state(state):
-    """只保留网易 cookie 和唯一允许的 origin；拒绝缺少 token 的状态。"""
+    """只保留适用于云游戏站点的 cookie 和该站点的本地存储；拒绝缺少 token 的状态。"""
     try:
         origins = state["origins"]
         entries = next(o["localStorage"] for o in origins if o["origin"] == ORIGIN)
@@ -45,7 +46,7 @@ def filtered_state(state):
         cookies = []
         for cookie in state.get("cookies", []):
             domain = cookie.get("domain", "").lstrip(".")
-            if domain == "163.com" or domain.endswith(".163.com"):
+            if domain in ("163.com", "cg.163.com"):
                 item = {k: v for k, v in cookie.items() if k in {
                     "name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "expires"}}
                 if item.get("expires", 0) <= 0:
@@ -53,7 +54,7 @@ def filtered_state(state):
                 cookies.append(item)
         return {"cookies": cookies, "origins": [{"origin": ORIGIN, "localStorage": local}]}
     except (KeyError, TypeError, AttributeError, StopIteration, ValueError):
-        raise ValueError("登录态格式无效或缺少网易登录信息，请重新登录后导出") from None
+        raise ValueError(tr("登录态格式无效或缺少网易登录信息，请重新登录后导出")) from None
 
 
 def read_state(source):
@@ -65,7 +66,7 @@ def read_state(source):
         return filtered_state(json.loads(data))
     except (OSError, UnicodeError, ValueError):
         # 不把原始 JSON、token 或文件正文带到日志/界面。
-        raise ValueError("无法读取网易登录态，请选择有效的 state.json 或重新登录") from None
+        raise ValueError(tr("无法读取网易登录态，请选择有效的 state.json 或重新登录")) from None
 
 
 def write_state(target, state):

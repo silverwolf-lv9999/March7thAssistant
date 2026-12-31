@@ -61,14 +61,14 @@ class NeteaseLoginDialog(QDialog):
         layout.addWidget(self.statusLabel)
         layout.addLayout(row)
         self.worker = _LoginWorker(self)
-        self.worker.progress.connect(lambda text: self.statusLabel.setText(tr(text)))
+        self.worker.progress.connect(self.statusLabel.setText)
         self.worker.failed.connect(self._failed)
         self.worker.finished.connect(self._finished)
         QApplication.instance().aboutToQuit.connect(self.worker.cancelAndWait)
         QTimer.singleShot(0, self.worker.start)
 
     def _failed(self, message):
-        self.statusLabel.setText(tr(message))
+        self.statusLabel.setText(message)
         self.closeButton.setText(tr("关闭"))
 
     def _finished(self):
@@ -87,6 +87,17 @@ class NeteaseLoginDialog(QDialog):
         super().done(result)
 
 
+def _wrap_description(card):
+    # 向导不提供横向滚动，优先给操作按钮留出空间，让登录提示和安全说明换行。
+    card.hBoxLayout.setStretch(2, 1)
+    card.hBoxLayout.setStretch(4, 0)
+    card.hBoxLayout.setAlignment(Qt.AlignmentFlag(0))
+    card.vBoxLayout.setAlignment(card.contentLabel, Qt.AlignmentFlag(0))
+    card.contentLabel.setWordWrap(True)
+    card.setMaximumHeight(16777215)
+    card.setMinimumHeight(70)
+
+
 class NeteaseLoginCard(SettingCard):
     def __init__(self, parent=None, *, blocker=None):
         super().__init__(FIF.CLOUD, tr("登录准备"), "", parent)
@@ -96,6 +107,7 @@ class NeteaseLoginCard(SettingCard):
         self.hBoxLayout.addSpacing(16)
         self.button.clicked.connect(self.start)
         self.refresh()
+        _wrap_description(self)
 
     def refresh(self):
         self.setContent(tr("已保存登录态；启动时会检查是否有效") if session.state_path().is_file()
@@ -124,6 +136,7 @@ class NeteaseStateCard(SettingCard):
             self.hBoxLayout.addSpacing(12)
         self.importButton.clicked.connect(self.importState)
         self.exportButton.clicked.connect(self.exportState)
+        _wrap_description(self)
 
     def setConfigValue(self, _value):
         # 路径不是凭据本身，文件内容永远不进入控件或通知。
@@ -138,7 +151,9 @@ class NeteaseStateCard(SettingCard):
         try:
             session.import_state(source)
             cfg.set_value("netease_cloud_state_path", None)
-        except (OSError, ValueError) as error:
+        except OSError:
+            InfoBar.error(tr("导入失败"), tr("无法保存登录态，请检查数据目录的写入权限"), parent=self.window())
+        except ValueError as error:
             InfoBar.error(tr("导入失败"), str(error), parent=self.window())
         else:
             self.stateChanged.emit()
@@ -153,7 +168,9 @@ class NeteaseStateCard(SettingCard):
             source = cfg.get_value("netease_cloud_state_path") or source
         try:
             session.export_state(target, source)
-        except (OSError, ValueError) as error:
+        except OSError:
+            InfoBar.error(tr("导出失败"), tr("无法写入登录态文件，请选择其他位置"), parent=self.window())
+        except ValueError as error:
             InfoBar.error(tr("导出失败"), str(error), parent=self.window())
         else:
             InfoBar.success(tr("导出完成"), tr("请妥善保管登录态文件"), parent=self.window())

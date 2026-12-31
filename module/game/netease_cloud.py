@@ -21,6 +21,7 @@ from urllib3.exceptions import HTTPError
 from module.game.base import GameControllerBase
 from module.game.cloud_errors import WebCloudError
 from module.game import netease_session as session
+from module.localization import tr
 from utils.pause import pause_ctl
 
 
@@ -139,7 +140,7 @@ class NeteaseCloudController(GameControllerBase):
 
     def _checkpoint(self):
         if self._cancel is not None and self._cancel.is_set():
-            raise NeteaseCloudError("cancelled", "已结束网易登录准备")
+            raise NeteaseCloudError("cancelled", tr("已结束网易登录准备"))
         pause_ctl.checkpoint()
 
     @contextmanager
@@ -147,7 +148,7 @@ class NeteaseCloudController(GameControllerBase):
         try:
             yield
         except (WebDriverException, HTTPError):
-            raise NeteaseCloudError("browser_error", "网易浏览器连接失败，请检查网络、Chrome / Chromium 和驱动后重试") from None
+            raise NeteaseCloudError("browser_error", tr("网易浏览器连接失败，请检查网络、Chrome / Chromium 和驱动后重试")) from None
 
     def _cdp(self, method, args):
         return self.driver.execute_cdp_cmd(method, args)
@@ -183,7 +184,7 @@ class NeteaseCloudController(GameControllerBase):
         if not mobile:
             viewport = self.driver.execute_script("return [innerWidth, innerHeight]")
             if tuple(viewport) != RESOLUTION:
-                raise NeteaseCloudError("video_geometry", f"网易启动视口异常 {viewport}，已停止进入游戏")
+                raise NeteaseCloudError("video_geometry", tr("网易启动视口异常 {viewport}，已停止进入游戏").format(viewport=viewport))
 
     def _import_state(self):
         source = self._value("netease_cloud_state_path")
@@ -193,6 +194,9 @@ class NeteaseCloudController(GameControllerBase):
         self._apply_state(source)
 
     def _apply_state(self, source):
+        # 浏览器可能已跳转到登录/验证页，写入时还需在同一段脚本中复核来源。
+        if not self.driver.current_url.startswith(session.ORIGIN + "/"):
+            raise NeteaseCloudError("unexpected_origin", tr("当前页面不是网易云游戏，已停止导入登录态，请检查浏览器页面"))
         try:
             state = session.read_state(source)
         except ValueError as error:
@@ -201,18 +205,24 @@ class NeteaseCloudController(GameControllerBase):
         self._cdp("Network.clearBrowserCookies", {})
         if state["cookies"]:
             self._cdp("Network.setCookies", {"cookies": state["cookies"]})
-        self.driver.execute_script(
-            "localStorage.clear(); for(const e of arguments[0]) localStorage.setItem(e.name,e.value)",
-            state["origins"][0]["localStorage"])
+        applied = self.driver.execute_script("""
+            if (location.origin !== arguments[0]) return false;
+            localStorage.clear();
+            for (const e of arguments[1]) localStorage.setItem(e.name, e.value);
+            return true;
+        """, session.ORIGIN, state["origins"][0]["localStorage"])
+        if applied is not True:
+            raise NeteaseCloudError("unexpected_origin", tr("当前页面不是网易云游戏，已停止导入登录态，请检查浏览器页面"))
 
     def _save_state(self):
         # 临时文件从创建起就是 0600；不记录 cookie、localStorage 或播放器 URL。
-        if not self.driver or not self.driver.current_url.startswith("https://cg.163.com/"):
+        if not self.driver or not self.driver.current_url.startswith(session.ORIGIN + "/"):
             return
         state = {"cookies": self.driver.get_cookies(), "origins": [{
-            "origin": "https://cg.163.com",
+            "origin": session.ORIGIN,
             "localStorage": self.driver.execute_script(
-                "return Object.keys(localStorage).map(name=>({name,value:localStorage.getItem(name)}))"),
+                "if (location.origin !== arguments[0]) return [];"
+                "return Object.keys(localStorage).map(name=>({name,value:localStorage.getItem(name)}))", session.ORIGIN),
         }]}
         # 没有完成网易登录时不覆盖上一次有效状态。
         if any(e["name"] == "NCG-token" and e["value"] for e in state["origins"][0]["localStorage"]):
@@ -254,7 +264,7 @@ class NeteaseCloudController(GameControllerBase):
         self.driver.command_executor._client_config.timeout = 50
         self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": _PLAYER_GUARD_SCRIPT})
         self._mode(False)
-        self.driver.get("https://cg.163.com/")
+        self.driver.get(session.ORIGIN + "/")
         try:
             if self._state.exists():
                 self._load_saved_state()
@@ -264,7 +274,7 @@ class NeteaseCloudController(GameControllerBase):
             if not allow_login or error.code != "invalid_state":
                 raise
             self._cdp("Network.clearBrowserCookies", {})
-            self.driver.execute_script("localStorage.clear()")
+            self.driver.execute_script("if (location.origin === arguments[0]) localStorage.clear()", session.ORIGIN)
             self.log_warning("本机网易登录态无法读取，请在浏览器中重新登录")
         self.driver.refresh()
 
@@ -289,22 +299,22 @@ class NeteaseCloudController(GameControllerBase):
         self._cancel = cancel
         try:
             self._open_browser(headless=False, allow_login=True)
-            progress("请在浏览器中登录网易账号；输入手机号后选择“密码登录”。登录后将进入普通区并使用免费时长。")
+            progress(tr("请在浏览器中登录网易账号。输入手机号后选择“密码登录”。登录后将进入普通区并使用免费时长。"))
             self._enter()
             self._save_state()
-            progress("播放器已打开。请手动完成游戏内登录并进入主界面，再点击“完成并关闭浏览器”。")
+            progress(tr("播放器已打开。请手动完成游戏内登录并进入主界面，再点击“完成并关闭浏览器”。"))
             # 给游戏内手动登录留出时间；始终有超时和取消出口。
             until = time.monotonic() + max(30, float(self._value("netease_cloud_start_timeout", 180)))
             while time.monotonic() < until:
                 self._sleep(1)
                 if interruption(self._text()) == "time_exhausted":
                     self._raise_status("time_exhausted")
-            raise NeteaseCloudError("login_timeout", "网易登录准备已超时，浏览器已关闭；需要时可重新打开")
+            raise NeteaseCloudError("login_timeout", tr("网易登录准备已超时，浏览器已关闭。需要时可重新打开"))
         except NeteaseCloudError as error:
             if error.code != "cancelled":
                 raise
         except (WebDriverException, HTTPError):
-            raise NeteaseCloudError("browser_error", "网易登录窗口已关闭或连接失败，请重新打开登录准备") from None
+            raise NeteaseCloudError("browser_error", tr("网易登录窗口已关闭或连接失败，请重新打开登录准备")) from None
         finally:
             self.close()
             self._cancel = None
@@ -335,7 +345,7 @@ class NeteaseCloudController(GameControllerBase):
                     queue_started = time.monotonic()
                     self.log_info("网易星铁正在排队")
                 if queue_elapsed + time.monotonic() - queue_started >= max_queue:
-                    raise NeteaseCloudError("queue_timeout", "网易星铁排队超时，请稍后重试")
+                    raise NeteaseCloudError("queue_timeout", tr("网易星铁排队超时，请稍后重试"))
                 self._sleep(1)
                 continue
             if queue_started is not None:
@@ -355,7 +365,7 @@ class NeteaseCloudController(GameControllerBase):
             elif time.monotonic() >= next_click:
                 if not self.driver.execute_script("return localStorage.getItem('NCG-token') || ''"):
                     if self._headless:
-                        raise NeteaseCloudError("login_required", "网易登录态已失效，请在设置 › 运行方式 › 网易云游戏中重新准备登录或导入登录态")
+                        raise NeteaseCloudError("login_required", tr("网易登录态已失效，请在设置 › 运行方式 › 网易云游戏中重新准备登录或导入登录态"))
                     # 用户自己点击网站登录入口；不触碰任何登录/发码按钮。
                     card_clicked = False
                     self._sleep(1)
@@ -378,7 +388,7 @@ class NeteaseCloudController(GameControllerBase):
                 next_click = time.monotonic() + 3
             self._sleep(1)
         raise NeteaseCloudError("player_timeout" if entered else "entry_timeout",
-                               "网易星铁未能在时限内输出连续视频帧，请检查登录、排队或网络")
+                               tr("网易星铁未能在时限内输出连续视频帧，请检查登录、排队或网络"))
 
     def _click_game_card(self):
         # Chrome 默认把按钮滚到窗口底部，在 720p 下会被固定的会员推荐栏挡住。
@@ -412,15 +422,15 @@ class NeteaseCloudController(GameControllerBase):
             # 对话框同时展示高配与普通区余额，只读取已选普通区。
             self._record_duration(row.text)
             return
-        raise NeteaseCloudError("server_unavailable", "未能确认网易普通区已选中，已停止进入游戏")
+        raise NeteaseCloudError("server_unavailable", tr("未能确认网易普通区已选中，已停止进入游戏"))
 
     def _record_duration(self, text):
         # 免费余额明确可见才允许启动；不点击任何会员/充值按钮。
         if re.search(r"剩余\s*(?:小于|不足)\s*1\s*分钟", text):
-            raise NeteaseCloudError("time_insufficient", "网易剩余免费时长不足 1 分钟，已停止进入，请恢复免费时长后重试")
+            raise NeteaseCloudError("time_insufficient", tr("网易剩余免费时长不足 1 分钟，已停止进入，请恢复免费时长后重试"))
         seconds = read_duration(text)
         if seconds is None:
-            raise NeteaseCloudError("time_unknown", "未能读取网易剩余免费时长，停止进入游戏")
+            raise NeteaseCloudError("time_unknown", tr("未能读取网易剩余免费时长，停止进入游戏"))
         if seconds <= 0:
             self._raise_status("time_exhausted")
         self._free_deadline = time.monotonic() + seconds
@@ -428,9 +438,9 @@ class NeteaseCloudController(GameControllerBase):
 
     def _raise_status(self, status):
         messages = {
-            "time_exhausted": "网易免费/体验时长已到或不足，已停止本次任务，请补充时长后重试",
-            "rate_limited": "网易提示操作过于频繁，已停止本次进入，请稍后重试",
-            "disconnected": "网易播放器连接中断，重连次数已用完，请检查网络后重试",
+            "time_exhausted": tr("网易免费时长已用完或不足，请在时长恢复后重试"),
+            "rate_limited": tr("网易提示操作过于频繁，已停止本次进入，请稍后重试"),
+            "disconnected": tr("网易播放器连接中断，重连次数已用完，请检查网络后重试"),
         }
         raise NeteaseCloudError(status, messages[status])
 
@@ -501,7 +511,10 @@ class NeteaseCloudController(GameControllerBase):
                 self.log_warning(f"网易播放器布局异常（{detail}），暂停输入并恢复横屏")
                 self._mode(True)
             elif now - self._repair_started >= 12:
-                raise NeteaseCloudError("video_geometry", f"网易播放器未恢复横屏 16:9（{detail}），已停止输入")
+                raise NeteaseCloudError("video_geometry", tr(
+                    "网易播放器未恢复横屏 16:9（视口 {viewport}，显示 {display}，视频 {video}），已停止输入"
+                ).format(viewport=video["viewport"], display=f"{video['w']:g}×{video['h']:g}",
+                         video=f"{video['width']}×{video['height']}"))
             return False
         rect = tuple(video[k] for k in ("x", "y", "w", "h", "width", "height"))
         if rect != self._candidate or previous is None or video["time"] < previous:
@@ -558,7 +571,7 @@ class NeteaseCloudController(GameControllerBase):
             self._sleep(1)
         if "/run.html" not in self.driver.current_url:
             self._mode(False)
-            self.driver.get("https://cg.163.com/")
+            self.driver.get(session.ORIGIN + "/")
             self._enter(deadline=time.monotonic() + 60)
             return
         self._reset_video()
@@ -624,7 +637,7 @@ class NeteaseCloudController(GameControllerBase):
             """, point["x"], point["y"])
             if hit_video is not True:
                 raise NeteaseCloudError("input_obstructed",
-                    "网易播放器的目标位置被网页浮层遮挡，已停止输入，请关闭浮层后重试")
+                    tr("网易播放器的目标位置被网页浮层遮挡，已停止输入，请关闭浮层后重试"))
         self._cdp("Input.dispatchTouchEvent", {
             "type": {"down": "touchStart", "move": "touchMove", "up": "touchEnd"}[action],
             "touchPoints": points})
@@ -715,7 +728,7 @@ class NeteaseCloudController(GameControllerBase):
 
     def describe_startup_error(self, error):
         return NeteaseCloudError(getattr(error, "code", "startup_timeout"),
-                                "网易星铁尚未进入主界面，请检查游戏内是否需要登录或更新")
+                                tr("网易星铁尚未进入主界面，请检查游戏内是否需要登录或更新"))
 
     def close(self):
         with self._lock:

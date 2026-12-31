@@ -63,7 +63,9 @@ python main.py power --data-dir /绝对路径/网易测试数据目录 --non-int
 
 项目原有首次使用确认仍适用；若返回退出码 3，须由用户在图形界面完成确认。
 
-`netease_cloud_state_path` 只用于首次导入。导入后，后端在数据目录的 `netease_cloud/` 下独立保存浏览器资料和权限为 `0600` 的 `state.json`；后续优先使用自己保存的状态。登录态失效时，使用 GUI 的登录准备或导入功能更新；更换配置中的首次导入路径不会覆盖已保存的状态。
+`netease_cloud_state_path` 只用于首次导入。导入后，后端在数据目录的 `netease_cloud/` 下独立保存浏览器资料和 `state.json`（Linux/macOS 上文件权限为 `0600`）。后续优先使用自己保存的状态。登录态失效时，使用 GUI 的登录准备或导入功能更新。更换配置中的首次导入路径不会覆盖已保存的状态。
+
+迁移时只保留 `163.com` 和 `cg.163.com` 的 Cookie，以及 `https://cg.163.com` 的本地存储。浏览器跳转到其他站点时，小助手会停止向页面写入登录态。
 
 手机号输入后应选择“密码登录”，不要点击会发送短信的“下一步”。适配器不保存账号密码，也不自动发送验证码。网易登录与游戏内米哈游登录分别保存；若游戏仍需登录，须先手动完成。
 
@@ -96,9 +98,9 @@ docker compose -f docker-compose.netease.yml build
 docker compose -f docker-compose.netease.yml up --abort-on-container-exit
 ```
 
-独立的 [Compose 文件](../../docker-compose.netease.yml) 使用本 fork 构建，挂载持久数据和只读登录态，运行一次 `routine` 后退出，不自动循环重启。要测试一次副本，可将 `command` 的 `routine` 改成 `power` 并配置上面的单次计划。定时运行由宿主机安排，避免免费时长耗尽后不断重试。
+独立的 [Compose 文件](../../docker-compose.netease.yml) 从当前源码构建镜像，挂载持久数据和只读登录态。容器运行一次 `main` 后退出，按数据目录中的周完成记录判断是否执行历战余响。要测试一次副本，可将 `command` 的任务名 `main` 改为 `power` 并配置上面的单次计划。定时运行由宿主机安排，避免免费时长耗尽后不断重试。
 
-amd64 使用镜像构建时下载的集成 Chrome；arm64 使用现有镜像的 Chromium 和驱动环境变量。宿主机应能访问网易和游戏服务。无头容器不能处理首次游戏登录、安全验证或过期后的重新登录：遇到提示时，在桌面端重新准备并导出；停止容器后替换导入文件，删除 `userdata/netease_cloud/state.json`，再启动以重新导入。
+amd64 使用镜像构建时下载的集成 Chrome，arm64 使用镜像中的 Chromium 和驱动。宿主机应能访问网易和游戏服务。无头容器不能处理首次游戏登录、安全验证或过期后的重新登录。需要更新登录态时，在桌面端重新准备并导出。停止容器后替换导入文件，移走 `userdata/netease_cloud/state.json`，再启动以重新导入。
 
 Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_NETEASE_CLOUD_STATE_PATH` 覆盖当前进程的运行方式及首次导入路径，不改写配置文件。启动、排队秒数也支持 `MARCH7TH_NETEASE_CLOUD_START_TIMEOUT`、`MARCH7TH_NETEASE_CLOUD_QUEUE_TIMEOUT`。环境变量生效期间，修改同名 GUI 设置不会覆盖环境变量。
 
@@ -117,7 +119,7 @@ Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_
 - 每次触摸开始前检查实际命中元素。目标位置被其他网页弹窗或已展开的网易菜单挡住时，以 `input_obstructed` 停止输入并提示处理；不会隐藏时长、排队或掉线对话框。仍允许结束已有触摸，避免卡住按压。
 - 排队有等待上限；剩余时长无法确认、免费时长不足一分钟、真正到时或操作频繁时停止，不自动购买会员或时长。“不足 2 分钟”属于预告，不按已到时处理。
 - 视频停滞或连接中断最多尝试重连两次。此恢复逻辑仍需更多实机验证；它不保证副本中途断线后能恢复战斗。
-- 仅开放已有触屏日常任务；桌面专用任务不可用。任务结束会关闭测试浏览器。
+- 仅开放已有触屏日常任务。货币战争、差分宇宙等桌面专用任务不可用。任务结束会关闭小助手启动的浏览器。
 
 登录态、浏览器资料和截图应放在源码仓库之外，不要分享 token 或提交到版本控制。
 
@@ -165,10 +167,11 @@ docker compose -f docker-compose.netease.yml config --quiet
 | 范围 | 文件 |
 | --- | --- |
 | 独立后端与登录态 | `module/game/netease_cloud.py`、`module/game/netease_session.py` |
+| 五语翻译 | `assets/locales/march7th.pot`、`assets/locales/*/LC_MESSAGES/march7th.po` |
 | 触屏奖励识别 | `assets/touch_720/screens.json`、`module/screen/screen.py`、`tasks/touch/daily.py`、`tasks/touch/rewards.py`、`tasks/touch/synthesis.py`、`tests/test_tasks/test_touch_receipt_recovery.py` |
 | GUI 与首次配置 | `app/card/netease_setting_cards.py`、`app/content/backend.py`、`app/content/settings/run_mode.py`、`app/content/setup_model.py`、`app/pages/run_mode.py`、`app/setup/steps.py`、`app/main_window.py`、`app/run/report.py` |
 | 配置、任务与显示注册 | `assets/config/config.example.yaml`、`module/config/config.py`、`module/config/platform.py`、`module/connection_values.py`、`module/content_pages.py`、`module/content_visibility.py`、`module/game/__init__.py`、`module/automation/automation.py`、`module/search/setting_text.py`、`module/settings_registry.py`、`tasks/game/__init__.py`、`utils/tasks.py` |
 | 兑换码 | `app/toolbox/redemption.py`、`module/overview/plan.py`、`tasks/daily/redemption.py`、`tests/test_app/test_tools_layout.py`、`tests/test_app/test_tools_redemption.py`、`tests/test_tasks/test_adb_redemption.py` |
 | 部署、文档与忽略规则 | `docker-compose.netease.yml`、`.gitignore`、`.dockerignore`、`README.md`、`assets/docs/NeteaseCloud.md`、`assets/docs/Docker.md`、`assets/docs/_sidebar.md`、`module/docs/catalog.py` |
 | 新增测试 | `tests/test_module/test_netease_cloud.py`、`tests/test_module/test_netease_cloud_browser.py`、`tests/test_module/test_netease_session.py`、`tests/test_app/test_netease_cards.py` |
-| 扩展现有回归 | `tests/test_module/test_run_mode_visibility.py`、`tests/test_app/test_adb_service.py`、`tests/test_app/test_settings_registry_ui.py`、`tests/test_app/test_setup_dialog.py`、`tests/test_app/test_setup_model.py`、`tests/test_app/test_playcover_gui.py`、`tests/test_app/test_task_launch_notices.py`、`tests/test_app/test_report_dialog.py`、`tests/test_app/test_navigation.py` |
+| 扩展现有回归 | `tests/test_module/test_run_mode_visibility.py`、`tests/test_app/test_adb_service.py`、`tests/test_app/test_adb_setting_cards.py`、`tests/test_app/test_settings_registry_ui.py`、`tests/test_app/test_setup_dialog.py`、`tests/test_app/test_setup_model.py`、`tests/test_app/test_playcover_gui.py`、`tests/test_app/test_playcover_service.py`、`tests/test_app/test_task_launch_notices.py`、`tests/test_app/test_report_dialog.py`、`tests/test_app/test_navigation.py` |
