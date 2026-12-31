@@ -117,9 +117,7 @@ class NeteaseCloudController(GameControllerBase):
         self._lock = RLock()
         self._touch_down = False
         self._point = (0, 0)
-        self._geometry = None
-        self._last_video_time = None
-        self._video_advanced = time.monotonic()
+        self._reset_video()
         self._reconnects = 0
         self._next_status = 0
         self._free_deadline = None
@@ -170,16 +168,22 @@ class NeteaseCloudController(GameControllerBase):
         return False
 
     def _mode(self, mobile):
+        width, height = RESOLUTION
         self._cdp("Network.setUserAgentOverride", {
             "userAgent": ANDROID_UA if mobile else DESKTOP_UA,
             "platform": "Android" if mobile else "Linux x86_64",
         })
         self._cdp("Emulation.setTouchEmulationEnabled", {"enabled": mobile, "maxTouchPoints": 1})
         self._cdp("Emulation.setDeviceMetricsOverride", {
-            "width": 1920, "height": 1080, "deviceScaleFactor": 1, "mobile": mobile,
-            "screenWidth": 1920, "screenHeight": 1080,
+            "width": width, "height": height, "deviceScaleFactor": 1, "mobile": mobile,
+            "screenWidth": width, "screenHeight": height,
             "screenOrientation": {"type": "landscapePrimary", "angle": 90},
         })
+        # 网易会按打开时的窗口布局。Windows 可能限制 Chrome 外窗，先核对实际网页视口。
+        if not mobile:
+            viewport = self.driver.execute_script("return [innerWidth, innerHeight]")
+            if tuple(viewport) != RESOLUTION:
+                raise NeteaseCloudError("video_geometry", f"网易启动视口异常 {viewport}，已停止进入游戏")
 
     def _import_state(self):
         source = self._value("netease_cloud_state_path")
@@ -231,7 +235,7 @@ class NeteaseCloudController(GameControllerBase):
         if hasattr(os, "geteuid") and os.geteuid() == 0:
             options.add_argument("--no-sandbox")
         options.add_argument("--autoplay-policy=no-user-gesture-required")
-        options.add_argument("--window-size=1920,1080")
+        options.add_argument(f"--window-size={RESOLUTION[0]},{RESOLUTION[1]}")
         options.add_argument(f"--user-data-dir={self._profile / 'browser'}")
         binary = os.getenv("MARCH7TH_BROWSER_PATH")
         driver = os.getenv("MARCH7TH_DRIVER_PATH")
@@ -313,8 +317,7 @@ class NeteaseCloudController(GameControllerBase):
         max_queue = max(1, float(self._value("netease_cloud_queue_timeout", 600)))
         entered = False
         mobile = False
-        stable_frames = 0
-        previous_time = None
+        self._reset_video()
         next_click = 0
         card_clicked = False
         while True:
@@ -346,17 +349,9 @@ class NeteaseCloudController(GameControllerBase):
                     mobile = True
                     continue
                 self._dismiss_overlays()
-                video = self._video()
-                if video and video["ready"] >= 2 and video["width"] > 0:
-                    now_time = video["time"]
-                    stable_frames = stable_frames + 1 if previous_time is not None and now_time > previous_time else 0
-                    previous_time = now_time
-                    if stable_frames >= 3:
-                        self._geometry = video
-                        self._video_advanced = time.monotonic()
-                        self._last_video_time = now_time
-                        self.log_info("网易星铁播放器已就绪（安卓版 / touch_720）")
-                        return
+                if self._video_ready():
+                    self.log_info("网易星铁播放器已就绪（安卓版 / touch_720）")
+                    return
             elif time.monotonic() >= next_click:
                 if not self.driver.execute_script("return localStorage.getItem('NCG-token') || ''"):
                     if self._headless:
@@ -379,20 +374,28 @@ class NeteaseCloudController(GameControllerBase):
                     self._record_duration(text)
                     self._click("进入游戏")
                 elif not card_clicked and "正在打开" not in text:
-                    # 定位实际可见的游戏卡片，排除最近玩过里的隐藏按钮。
-                    buttons = self.driver.find_elements(By.CSS_SELECTOR, ".flex-box.position-dom")
-                    for card in buttons:
-                        if card.is_displayed() and "崩坏：星穹铁道" in card.text:
-                            for button in card.find_elements(By.CSS_SELECTOR, ".g-Btn"):
-                                if button.is_displayed():
-                                    button.click()
-                                    card_clicked = True
-                                    break
-                            break
+                    card_clicked = self._click_game_card()
                 next_click = time.monotonic() + 3
             self._sleep(1)
         raise NeteaseCloudError("player_timeout" if entered else "entry_timeout",
                                "网易星铁未能在时限内输出连续视频帧，请检查登录、排队或网络")
+
+    def _click_game_card(self):
+        # Chrome 默认把按钮滚到窗口底部，在 720p 下会被固定的会员推荐栏挡住。
+        for card in self.driver.find_elements(By.CSS_SELECTOR, ".flex-box.position-dom"):
+            try:
+                if not card.is_displayed() or "崩坏：星穹铁道" not in card.text:
+                    continue
+                for button in card.find_elements(By.CSS_SELECTOR, ".g-Btn"):
+                    if button.is_displayed() and button.is_enabled():
+                        self.driver.execute_script(
+                            "arguments[0].scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})", button)
+                        button.click()
+                        return True
+            except (ElementClickInterceptedException, StaleElementReferenceException):
+                self.log_warning("网易游戏入口被遮挡或已更新，等待页面稳定后重试")
+                return False
+        return False
 
     def _select_normal_server(self):
         # 文字不绑定选择事件；只点真正的单选框，并确认选中，避免误入默认高配区。
@@ -456,10 +459,73 @@ class NeteaseCloudController(GameControllerBase):
     def _video(self):
         return self.driver.execute_script("""
             const v=document.querySelector('video'); if(!v) return null;
-            const r=v.getBoundingClientRect();
+            const r=v.getBoundingClientRect(), view=window.visualViewport;
             return {x:r.x,y:r.y,w:r.width,h:r.height,width:v.videoWidth,height:v.videoHeight,
+                    viewport:[view.width,view.height],scale:view.scale,
                     ready:v.readyState,time:v.currentTime};
         """)
+
+    def _reset_video(self):
+        self._geometry = self._candidate = None
+        self._stable_frames = 0
+        self._repair_started = None
+        self._last_video_time = None
+        self._video_advanced = time.monotonic()
+
+    @staticmethod
+    def _valid_geometry(v):
+        width, height = RESOLUTION
+        return (tuple(v["viewport"]) == RESOLUTION and v["scale"] == 1
+                and v["x"] >= 0 and v["y"] >= 0
+                and v["x"] + v["w"] <= width and v["y"] + v["h"] <= height
+                and v["h"] > 0 and abs(v["w"] / v["h"] - 16 / 9) <= .01
+                and v["height"] > 0 and abs(v["width"] / v["height"] - 16 / 9) <= .01)
+
+    def _video_ready(self):
+        """启动、重连和运行中共用同一套画面与输入坐标校验。"""
+        video = self._video()
+        now = time.monotonic()
+        if not video or video["ready"] < 2:
+            self._geometry = self._candidate = None
+            return False
+        previous = self._last_video_time
+        self._last_video_time = video["time"]
+        if previous != video["time"]:
+            self._video_advanced = now
+        if not self._valid_geometry(video):
+            self._geometry = self._candidate = None
+            detail = (f"视口 {video['viewport']}，显示 {video['w']:g}×{video['h']:g}，"
+                      f"视频 {video['width']}×{video['height']}")
+            if self._repair_started is None:
+                self._repair_started = now
+                self.log_warning(f"网易播放器布局异常（{detail}），暂停输入并恢复横屏")
+                self._mode(True)
+            elif now - self._repair_started >= 12:
+                raise NeteaseCloudError("video_geometry", f"网易播放器未恢复横屏 16:9（{detail}），已停止输入")
+            return False
+        rect = tuple(video[k] for k in ("x", "y", "w", "h", "width", "height"))
+        if rect != self._candidate or previous is None or video["time"] < previous:
+            self._candidate = rect
+            self._geometry = None
+            self._stable_frames = 0
+            return False
+        if self._geometry is None:
+            if video["time"] <= previous:
+                return False
+            self._stable_frames += 1
+            if self._stable_frames < 3:
+                return False
+            # 黑屏时网络状态栏仍有文字，检查中间区域，避免误报就绪。
+            image = self._capture_video(video)
+            if image is None:
+                return False
+            w, h = image.size
+            low, high = image.crop((w//8, h//8, w*7//8, h*7//8)).convert("L").getextrema()
+            if high - low <= 24:
+                return False
+        self._repair_started = None
+        self._geometry = video
+        return True
 
     def _health(self):
         now = time.monotonic()
@@ -474,19 +540,11 @@ class NeteaseCloudController(GameControllerBase):
             if status == "disconnected":
                 self._reconnect()
                 return False
-        video = self._video()
-        if video and video["ready"] >= 2 and video["time"] != self._last_video_time:
-            self._video_advanced = now
-            self._last_video_time = video["time"]
+        ready = self._video_ready()
         if now - self._video_advanced > 20:
             self._reconnect()
             return False
-        if not video or video["ready"] < 2 or video["w"] <= 0 or video["h"] <= 0:
-            return False
-        if abs(video["w"] / video["h"] - 16 / 9) > .01:
-            raise NeteaseCloudError("video_geometry", "网易播放器未以横屏 16:9 显示，停止输入")
-        self._geometry = video
-        return True
+        return ready
 
     def _reconnect(self):
         if self._reconnects >= 2:
@@ -503,34 +561,39 @@ class NeteaseCloudController(GameControllerBase):
             self.driver.get("https://cg.163.com/")
             self._enter(deadline=time.monotonic() + 60)
             return
+        self._reset_video()
+        self._mode(True)
         self.driver.refresh()
         until = time.monotonic() + 45
-        previous = None
         while time.monotonic() < until:
             self._sleep(1)
             status = interruption(self._text())
             if status in ("time_exhausted", "rate_limited"):
                 self._raise_status(status)
             self._dismiss_overlays()
-            video = self._video()
-            if video and video["ready"] >= 2:
-                if previous is not None and video["time"] > previous:
-                    self._geometry = video
-                    self._last_video_time = video["time"]
-                    self._video_advanced = time.monotonic()
-                    return
-                previous = video["time"]
+            if self._video_ready():
+                return
         self._video_advanced = time.monotonic() - 21
+
+    def _capture_video(self, v):
+        # 使用控制器自己的 CDP 会话。带 clip 的跨会话截图可能重置 Chrome 的模拟视口。
+        data = self._cdp("Page.captureScreenshot", {"format": "png", "fromSurface": True,
+                                                    "captureBeyondViewport": False})
+        image = Image.open(BytesIO(base64.b64decode(data["data"]))).convert("RGB")
+        if image.size != RESOLUTION:
+            return None
+        box = (v["x"], v["y"], v["x"] + v["w"], v["y"] + v["h"])
+        if box == (0, 0, *RESOLUTION):
+            return image
+        return image.crop(box).resize(RESOLUTION, Image.Resampling.LANCZOS)
 
     def capture_frame(self, crop=(0, 0, 1, 1), *, prefer_frame=True, **_options):
         with self._lock, self._browser_errors():
             if not self.driver or not self._health():
                 return False
-            v = self._geometry
-            data = self._cdp("Page.captureScreenshot", {"format": "png", "fromSurface": True,
-                "clip": {"x": v["x"], "y": v["y"], "width": v["w"], "height": v["h"], "scale": 1}})
-            image = Image.open(BytesIO(base64.b64decode(data["data"]))).convert("RGB")
-            image = image.resize(RESOLUTION, Image.Resampling.LANCZOS)
+            image = self._capture_video(self._geometry)
+            if image is None:
+                return False
             x, y, w, h = crop
             if not all(math.isfinite(n) for n in crop) or not (0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h <= 1):
                 raise ValueError("无效的截图裁剪区域")

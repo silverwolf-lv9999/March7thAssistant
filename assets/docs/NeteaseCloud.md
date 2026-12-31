@@ -2,13 +2,13 @@
 
 独立后端 `netease` 使用桌面 Chromium、CDP 截图和触摸输入，复用安卓版 `touch_720` 日常任务。官方云游戏仍使用原来的 `cloud` 后端。
 
-已在 Linux 无头 Chromium 的普通区完成一次「回忆之蕾」实机验证：恢复登录、进入主界面、触屏导航、自动战斗、奖励结算及返回主界面均成功。**排队、自然到时和副本中断重连尚未完成实机验证，不建议长期无人值守使用。**
+已在 Linux 无头 Chromium 完成一次「回忆之蕾」挑战，在 Windows 可见 Chrome 分两次完成清体力、每日实训和日常领奖。**修复后尚未连续跑完一轮完整日常。排队、自然到时和副本中断重连仍待实机验证，建议先有人看管试跑。**
 
 ## 在图形界面使用
 
 需要运行**本 fork 的源码或本 fork 构建的安装包**。上游现成安装包、容器镜像没有网易后端。
 
-1. 打开「设置 → 运行方式」，选择独立的「网易云游戏」卡片。首次配置向导也提供同一选项。切换后自动使用触屏任务，只显示清体力、每日实训、领取奖励和历战余响。
+1. 打开「设置 → 运行方式」，选择独立的「网易云游戏」卡片。首次配置向导也提供同一选项。切换后自动使用触屏任务，支持清体力、每日实训、领取奖励、历战余响和兑换码。
 2. 点击「打开浏览器准备登录」。在新开的 Chrome / Chromium 中手动登录网易账号。**输入手机号后选择“密码登录”，不要点击会发送验证码的“下一步”。**小助手不输入密码，也不自动发送验证码。
 3. 登录后会自动进入星铁普通区，**开始消耗免费时长**。如果游戏要求登录米哈游账号，请手动完成，并进入游戏主界面。网易账号与游戏账号是两套账号。
 4. 返回准备窗口，点「完成并关闭浏览器」。之后可启用「无窗口运行」，在任务页设置副本和次数，再启动任务。
@@ -59,6 +59,8 @@ relic_bag_cleanup_enable: false
 python main.py power --data-dir /绝对路径/网易测试数据目录 --non-interactive --after-finish None
 ```
 
+按已保存的配置运行完整日常时，把命令中的 `power` 换成 `main`。如果清体力已成功，只需补做每日实训，换成 `daily`。只补查日常领奖可用 `routine --retry-step reward`。单项重试前请先看运行记录，避免重复消耗开拓力。
+
 项目原有首次使用确认仍适用；若返回退出码 3，须由用户在图形界面完成确认。
 
 `netease_cloud_state_path` 只用于首次导入。导入后，后端在数据目录的 `netease_cloud/` 下独立保存浏览器资料和权限为 `0600` 的 `state.json`；后续优先使用自己保存的状态。登录态失效时，使用 GUI 的登录准备或导入功能更新；更换配置中的首次导入路径不会覆盖已保存的状态。
@@ -66,6 +68,16 @@ python main.py power --data-dir /绝对路径/网易测试数据目录 --non-int
 手机号输入后应选择“密码登录”，不要点击会发送短信的“下一步”。适配器不保存账号密码，也不自动发送验证码。网易登录与游戏内米哈游登录分别保存；若游戏仍需登录，须先手动完成。
 
 浏览器按以下顺序选择：环境变量指定的 Chrome / Chromium 和驱动；本程序已下载的集成 Chrome 与驱动；Selenium 自动发现或下载的 Chrome。网易模式不使用官方云游戏的 WebKit、Edge、缩放、付费时长和登录重启设置。源码部署建议预先安装 Chrome，受限网络中显式指定两个路径，避免首次下载失败。
+
+## 按星期使用不同的云游戏
+
+定时计划使用当前数据目录保存的运行方式。要让同一个角色在不同日期使用不同后端，可以给官方云和网易云分别准备数据目录，分别完成登录并核对角色。
+
+1. 在官方云的「运行」页编辑完整运行计划，只勾选需要跑周常的那一天，并在任务设置中启用货币战争、差分宇宙等所需项目。保留 GUI 在后台运行。
+2. 用操作系统的计划任务在其余日期启动网易版，在源码根目录执行 `python main.py main --data-dir /绝对路径/网易数据目录 --non-interactive --after-finish None --scheduled`。Windows 可见浏览器需要选择「仅当用户登录时运行」。不要同时在网易 GUI 中重复安排这条计划。
+3. 检查两条计划的下次执行时间，关闭错过时间后的自动补跑。避免两个实例同时操作同一角色，给同一桌面上的其他任务留出时间。
+
+独立数据目录不会自动共享进度。`main` 按本目录的周完成记录判断是否执行历战余响，单独运行 `routine` 会忽略这条记录。没有另外同步进度时，建议只在一个目录启用历战余响和自动兑换码。切换后端无需复制浏览器资料。
 
 ## Docker 部署
 
@@ -92,12 +104,15 @@ Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_
 
 退出码 3 表示尚未完成项目原有首次使用确认，请回桌面端完成确认，再复制配置。通用“数据备份”和排查包不包含 `netease_cloud/`，迁移登录态请使用专门的导出功能。
 
-本次实际运行环境为 Linux amd64 源码版。Windows、macOS 和完整 Docker 镜像构建尚未实机验证；Compose 配置可独立校验，不等同于容器实测。
+源码版已在 Linux amd64 无头 Chromium 和 Windows 可见 Chrome 上实测。macOS 和完整 Docker 镜像构建尚未实机验证。Compose 配置已单独校验。
 
 ## 行为与限制
 
 - 只选择普通区的实际单选框，并确认选中；只读取普通区显示的免费余额。高配区与普通区可能有不同的游戏登录状态。
-- 进入播放器后切换 Android UA、启用触摸、刷新，再将视频截图缩放到 1280×720。高配体验区曾出现视频与输入分辨率不一致，本后端不自动选择该区。
+- 打开网易首页前固定并检查 1280×720 网页视口。进入播放器后切换 Android UA、启用触摸并刷新，保留相同尺寸。无需更改桌面分辨率。
+- 启动和重连时，等待横屏视频连续播放且画面中央有内容。截图和触摸使用同一视频区域。布局异常时会暂停输入并尝试恢复，持续异常会显示视口、显示区和视频源尺寸。
+- 调试时请复用小助手取得的画面。在 Windows Chrome 140 上，另开 CDP 连接执行带裁剪区域的截图会使模拟视口失效，导致游戏画面移出窗口。
+- 视频压缩可能使「获得物品」图标的细线模糊。图标匹配失败时，网易模式会在同一帧上核对顶部标题和底部的「点击空白处关闭」，两处文字都匹配才确认弹窗。
 - 自动隐藏网易左侧悬浮球及其角标，并关闭这些控件的触摸响应，避免挡住游戏按钮或干扰识别。规则仅作用于网易播放器，刷新、重连和控件重新创建后仍会应用；不改变账号的原生悬浮球设置。
 - 每次触摸开始前检查实际命中元素。目标位置被其他网页弹窗或已展开的网易菜单挡住时，以 `input_obstructed` 停止输入并提示处理；不会隐藏时长、排队或掉线对话框。仍允许结束已有触摸，避免卡住按压。
 - 排队有等待上限；剩余时长无法确认、免费时长不足一分钟、真正到时或操作频繁时停止，不自动购买会员或时长。“不足 2 分钟”属于预告，不按已到时处理。
@@ -114,7 +129,9 @@ Compose 通过 `MARCH7TH_CONTROL_BACKEND`、`MARCH7TH_UI_PROFILE` 和 `MARCH7TH_
 
 2026-12-30 北京时间 00:01 开始定时实机验证，检测到普通区免费时长恢复为 30 分钟。使用独立数据目录、保存的登录态和正式 `tasks.game.start_game()` / `tasks.touch.power.run()` 流程，完成「拟造花萼（金）· 回忆之蕾」1 次挑战。日志确认二倍速与自动战斗开启，结算截图显示“挑战成功”、战斗耗时 15 秒、挑战波次 1，结算后开拓力为 193/300。随后退出关卡并返回主界面，00:03:59 关闭浏览器。未使用体力补充或付费时长。
 
-本次为任务模块集成验证，未验证完整 CLI 启动流程；自然排队、自然时长耗尽和副本中断重连也尚未完成实机验证。截图、日志和结果记录保存在源码仓库外。
+2026-12-31，Windows 可见 Chrome 140，桌面保持 1280×800。修复启动视口和首页按钮遮挡后，`main` 在网易普通区自动读取培养目标，完成 7 次侵蚀隧洞挑战。委托奖励到账后图标识别失败，弹窗挡住后续实训。
+
+加入同帧文字核对后，用原始委托截图回放验证，并在同一角色上仅续跑实训和剩余领奖。实训达到 500/500，五档礼盒均已领取，勋礼等级奖励到账，随后返回主界面并正常退出。两段运行共抽查 98 帧，视口、视频显示区和视频源均为 1280×720。全程只用免费时长，未使用燃料和储备开拓力。截图和运行记录保存在源码仓库外。
 
 同日补充悬浮球实机验证：先复现点击左侧浮球打开菜单；启用防护后，在原位置点按和滑动均命中游戏视频，菜单未打开。页面刷新后规则仍然生效，删除样式后也会在下次输入前恢复。注入临时遮挡层时输入明确返回 `input_obstructed`，网络状态提示保持显示；正式触屏流程从主界面进入手机菜单再返回成功。本次未刷额外副本，验证后已关闭浏览器。
 
@@ -148,6 +165,7 @@ docker compose -f docker-compose.netease.yml config --quiet
 | 范围 | 文件 |
 | --- | --- |
 | 独立后端与登录态 | `module/game/netease_cloud.py`、`module/game/netease_session.py` |
+| 触屏奖励识别 | `assets/touch_720/screens.json`、`module/screen/screen.py`、`tasks/touch/daily.py`、`tasks/touch/rewards.py`、`tasks/touch/synthesis.py`、`tests/test_tasks/test_touch_receipt_recovery.py` |
 | GUI 与首次配置 | `app/card/netease_setting_cards.py`、`app/content/backend.py`、`app/content/settings/run_mode.py`、`app/content/setup_model.py`、`app/pages/run_mode.py`、`app/setup/steps.py`、`app/main_window.py`、`app/run/report.py` |
 | 配置、任务与显示注册 | `assets/config/config.example.yaml`、`module/config/config.py`、`module/config/platform.py`、`module/connection_values.py`、`module/content_pages.py`、`module/content_visibility.py`、`module/game/__init__.py`、`module/automation/automation.py`、`module/search/setting_text.py`、`module/settings_registry.py`、`tasks/game/__init__.py`、`utils/tasks.py` |
 | 兑换码 | `app/toolbox/redemption.py`、`module/overview/plan.py`、`tasks/daily/redemption.py`、`tests/test_app/test_tools_layout.py`、`tests/test_app/test_tools_redemption.py`、`tests/test_tasks/test_adb_redemption.py` |

@@ -112,12 +112,23 @@ def test_exhausted_time_stops_capture_without_reconnect(controller, monkeypatch)
     controller.driver.execute_cdp_cmd.assert_not_called()
 
 
+def video_at(seconds, **overrides):
+    return dict(x=0, y=0, w=1280, h=720, width=1280, height=720, scale=1,
+                viewport=[1280, 720], ready=4, time=seconds) | overrides
+
+
+def game_frame():
+    frame = Image.new("RGB", (1280, 720))
+    frame.paste("white", (400, 300, 800, 400))
+    return frame
+
+
 def test_video_stall_recovers_but_does_not_return_old_frame(controller, monkeypatch):
     controller.driver = Mock()
     controller._next_status = float("inf")
     controller._video_advanced = netease.time.monotonic() - 21
     controller._last_video_time = 10
-    monkeypatch.setattr(controller, "_video", lambda: {"ready": 4, "time": 10})
+    monkeypatch.setattr(controller, "_video", lambda: video_at(10))
     reconnect = Mock()
     monkeypatch.setattr(controller, "_reconnect", reconnect)
     assert controller.capture_frame() is False
@@ -177,17 +188,20 @@ def test_touch_release_is_allowed_when_overlay_appears(controller):
 
 
 def test_capture_normalizes_and_crops(controller, monkeypatch):
-    image = Image.new("RGB", (1920, 1080), "red")
+    image = Image.new("RGB", (1280, 720), "black")
+    image.paste("red", (320, 180, 960, 540))
     data = BytesIO()
     image.save(data, format="PNG")
     controller.driver = Mock()
     controller.driver.execute_cdp_cmd.return_value = {"data": base64.b64encode(data.getvalue()).decode()}
-    controller._geometry = {"x": 0, "y": 0, "w": 1920, "h": 1080}
+    controller._geometry = {"x": 320, "y": 180, "w": 640, "h": 360}
     monkeypatch.setattr(controller, "_health", lambda: True)
     frame, position, scale = controller.capture_frame((.5, .5, .25, .25))
     assert frame.size == (320, 180)
     assert position == (640, 360, 320, 180)
     assert frame.getpixel((0, 0)) == (255, 0, 0)
+    assert frame.getpixel((319, 179)) == (255, 0, 0)
+    assert "clip" not in controller.driver.execute_cdp_cmd.call_args.args[1]
     assert scale == 1
 
 
@@ -272,10 +286,68 @@ def test_clipboard_aborts_on_deadline_reconnect_or_expiration(controller, monkey
 def test_queue_has_its_own_budget_and_leaves_time_for_player(controller, monkeypatch):
     clock = entry_clock(controller, monkeypatch)
     monkeypatch.setattr(controller, "_text", lambda: "正在排队" if clock[0] < 9 else "游戏加载中")
-    monkeypatch.setattr(controller, "_video", lambda: {"ready": 4, "width": 1280, "time": clock[0]})
+    monkeypatch.setattr(controller, "_video", lambda: video_at(clock[0]))
+    monkeypatch.setattr(controller, "_capture_video", lambda _: game_frame())
     controller._enter(deadline=5)
     assert 12 <= clock[0] < 14
     controller._mode.assert_called_once_with(True)
+
+
+def test_entry_waits_for_landscape_and_ignores_black_video_with_network_badge(controller, monkeypatch):
+    clock = entry_clock(controller, monkeypatch)
+    monkeypatch.setattr(controller, "_text", lambda: "")
+    monkeypatch.setattr(controller, "_video", lambda: video_at(clock[0], w=405) if clock[0] == 2 else video_at(clock[0]))
+    black = Image.new("RGB", (1280, 720))
+    black.paste("white", (2, 5, 240, 20))
+    capture = Mock(side_effect=[black, game_frame()])
+    monkeypatch.setattr(controller, "_capture_video", capture)
+    controller._enter(deadline=10)
+    assert clock[0] == 7
+    assert controller._geometry["time"] == 7
+
+
+@pytest.mark.parametrize("wrong", [
+    dict(x=-196.5, y=664, w=349, h=620, viewport=[1284, 620]),
+    dict(x=1), dict(height=1280, width=720), dict(scale=1.2), dict(h=0), dict(viewport=[1284, 620]),
+])
+def test_bad_geometry_stops_input_and_expires(controller, monkeypatch, wrong):
+    clock = entry_clock(controller, monkeypatch)
+    controller._geometry = video_at(0)
+    monkeypatch.setattr(controller, "_text", lambda: "")
+    monkeypatch.setattr(controller, "_video", lambda: video_at(clock[0], **wrong))
+    assert controller.send_input("tap", x=100, y=100) is False
+    assert controller._geometry is None
+    clock[0] += 12
+    with pytest.raises(netease.NeteaseCloudError, match="显示") as caught:
+        controller.capture_frame()
+    assert caught.value.code == "video_geometry"
+    controller._mode.assert_called_once_with(True)
+    controller.driver.execute_cdp_cmd.assert_not_called()
+
+
+def test_runtime_layout_repair_waits_for_new_stable_frames(controller, monkeypatch):
+    clock = entry_clock(controller, monkeypatch)
+    monkeypatch.setattr(controller, "_text", lambda: "")
+    monkeypatch.setattr(controller, "_capture_video", lambda _: game_frame())
+    monkeypatch.setattr(controller, "_video", lambda: video_at(clock[0], w=349, h=620)
+                        if clock[0] == 0 else video_at(clock[0]))
+    for _ in range(4):
+        assert controller.capture_frame() is False
+        clock[0] += 1
+    assert controller.capture_frame()[0].size == (1280, 720)
+    assert controller._repair_started is None
+
+
+def test_reconnect_checks_same_geometry_and_content(controller, monkeypatch):
+    clock = entry_clock(controller, monkeypatch)
+    monkeypatch.setattr(controller, "_text", lambda: "")
+    monkeypatch.setattr(controller, "_video", lambda: video_at(clock[0], height=1280)
+                        if clock[0] < 8 else video_at(clock[0]))
+    monkeypatch.setattr(controller, "_capture_video", lambda _: game_frame())
+    controller._reconnect()
+    assert clock[0] == 11
+    assert controller._geometry["time"] == 11
+    controller.driver.refresh.assert_called_once()
 
 
 def test_queue_timeout_accumulates_across_loading_fluctuations(controller, monkeypatch):
@@ -321,6 +393,18 @@ def test_driver_errors_do_not_expose_url_or_state(controller):
     assert "sensitive-player" not in str(caught.value)
 
 
+def test_invalid_desktop_viewport_stops_before_navigation(controller, monkeypatch):
+    driver = Mock(current_url="about:blank")
+    driver.execute_script.return_value = [1284, 620]
+    monkeypatch.setenv("MARCH7TH_BROWSER_PATH", "chrome")
+    monkeypatch.setattr(netease.webdriver, "Chrome", Mock(return_value=driver))
+    with pytest.raises(netease.NeteaseCloudError, match="1284") as caught:
+        controller.start_game_process()
+    assert caught.value.code == "video_geometry"
+    driver.get.assert_not_called()
+    driver.quit.assert_called_once()
+
+
 def test_published_browser_is_reused_without_official_settings(controller, tmp_path, monkeypatch):
     from module.game.cloud import CloudGameController
     binary, driver = tmp_path / "chrome", tmp_path / "chromedriver"
@@ -331,10 +415,12 @@ def test_published_browser_is_reused_without_official_settings(controller, tmp_p
     monkeypatch.setattr(CloudGameController, "_get_integrated_browser_path", staticmethod(lambda: str(binary)))
     monkeypatch.setattr(CloudGameController, "_get_integrated_driver_path", staticmethod(lambda: str(driver)))
     create = Mock(return_value=Mock(current_url="about:blank"))
+    create.return_value.execute_script.return_value = [1280, 720]
     monkeypatch.setattr(netease.webdriver, "Chrome", create)
     monkeypatch.setattr(netease, "Service", lambda executable_path: SimpleNamespace(path=executable_path))
     controller._open_browser()
     assert create.call_args.kwargs["options"].binary_location == str(binary)
+    assert "--window-size=1280,720" in create.call_args.kwargs["options"].arguments
     assert create.call_args.kwargs["service"].path == str(driver)
     controller.close()
 

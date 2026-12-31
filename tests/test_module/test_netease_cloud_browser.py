@@ -47,7 +47,7 @@ def player(browser):
     controller = netease.NeteaseCloudController(cfg)
     controller.driver = browser
     controller._mode(True)
-    controller._geometry = {"x": 0, "y": 0, "w": 1920, "h": 1080}
+    controller._geometry = controller._video()
     try:
         yield controller
     finally:
@@ -58,8 +58,8 @@ def test_float_and_badge_become_transparent_to_touch(player):
     driver = player.driver
     assert driver.execute_script("return document.elementFromPoint(8,370).tagName") == "SPAN"
     driver.execute_script(netease._FLOAT_GUARD_SCRIPT)
-    player._touch("down", 5, 247)
-    player._touch("move", 35, 247)
+    player._touch("down", 5, 370)
+    player._touch("move", 35, 370)
     player._touch("up")
     assert driver.execute_script("return hits") == ["VIDEO"]
     assert driver.execute_script("return getComputedStyle(document.querySelector('.flyme span')).visibility") == "hidden"
@@ -89,7 +89,7 @@ def test_time_and_disconnect_dialogs_remain_visible_and_block_touch(player):
     driver.execute_script("document.querySelector('.confirm-shade').textContent='网络连接中断，请重新连接'")
     assert driver.find_element("css selector", ".confirm-shade").is_displayed()
     with pytest.raises(netease.NeteaseCloudError) as caught:
-        player._touch("down", 500, 100)
+        player._touch("down", 750, 150)
     assert caught.value.code == "input_obstructed"
     assert driver.execute_script("return hits") == []
 
@@ -98,6 +98,59 @@ def test_guard_is_scoped_to_netease_player(player):
     player._protect_player()
     assert player.driver.execute_script("return document.getElementById('m7a-netease-float-guard')") is None
     assert player.driver.execute_script("return document.elementFromPoint(8,370).tagName") == "SPAN"
+
+
+def test_window_override_and_screenshot_leave_android_layout_unchanged(player):
+    player.driver.set_window_size(900, 600)
+    player._mode(False)
+    assert player.driver.execute_script("return [innerWidth,innerHeight]") == [1280, 720]
+    player._mode(True)
+    player.driver.refresh()
+    for _ in range(2):
+        video = player._video()
+        assert video["viewport"] == [1280, 720] and video["scale"] == 1
+        assert (video["x"], video["y"], video["w"], video["h"]) == (0, 0, 1280, 720)
+        assert player._capture_video(video).size == (1280, 720)
+    assert player._video()["viewport"] == [1280, 720]
+
+
+def test_game_card_is_scrolled_clear_of_membership_bar(player):
+    player._mode(False)
+    player.driver.execute_script("""
+        window.chosen = [];
+        document.body.innerHTML = `
+          <div style="height:1600px"></div>
+          <div class="flex-box position-dom">崩坏：星穹铁道
+            <button class="g-Btn" onclick="chosen.push('game')">秒玩</button></div>
+          <div style="height:800px"></div>
+          <div style="position:fixed;inset:auto 0 0;height:90px" onclick="chosen.push('pay')">会员</div>`;
+    """)
+    assert player._click_game_card() is True
+    assert player.driver.execute_script("return chosen") == ["game"]
+
+
+def test_lost_device_metrics_block_taps_until_new_frames_are_ready(player):
+    browser = player.driver
+    browser.set_window_size(940, 610)
+    browser.execute_script("""
+        const v = document.querySelector('video');
+        v.style.background = 'linear-gradient(90deg, black, white)';
+        window.frameClock = 0;
+        Object.defineProperties(v, {
+            readyState: {value: 4}, videoWidth: {value: 1280}, videoHeight: {value: 720},
+            currentTime: {get() {return ++window.frameClock}}
+        });
+    """)
+    player._cdp("Emulation.clearDeviceMetricsOverride", {})
+    assert player._video()["viewport"] != [1280, 720]
+    assert player.send_input("tap", x=640, y=360) is False
+    assert player._video()["viewport"] == [1280, 720]
+    assert browser.execute_script("return hits") == []
+    for _ in range(3):
+        assert player.capture_frame() is False
+    assert player.capture_frame()[0].size == (1280, 720)
+    assert player.send_input("tap", x=640, y=360)
+    assert browser.execute_script("return hits") == ["VIDEO"]
 
 
 def test_clipboard_only_dispatches_codes_and_dismisses_reverse_prompt(player, monkeypatch):
