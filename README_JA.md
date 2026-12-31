@@ -1,158 +1,93 @@
-<div align="center">
-  <h1 align="center">
-    <img src="./assets/screenshot/March7th.png" width="200">
-    <br/>
-    March7thAssistant
-  </h1>
-  <a href="https://trendshift.io/repositories/3892" target="_blank"><img src="https://trendshift.io/api/badge/repositories/3892" alt="moesnow%2FMarch7thAssistant | Trendshift" style="width: 200px; height: 46px;" width="250" height="46"/></a>
-</div>
+<img align="right" src="./assets/app/images/mascot/chibi_cloud.webp" width="132" alt="雲の上でパソコンを使う三月なのか">
 
-<br/>
+# 三月七アシスタント · NetEaseクラウドゲーム対応版
 
-<div align="center">
-🌟 右上の Star を押すと、GitHub で更新通知を受け取れます。
-</div>
+[简体中文](README.md) · [繁體中文](README_TW.md) · [English](README_EN.md) · **日本語** · [한국어](README_KR.md)
 
-<div align="center">
-    <img src="assets/screenshot/star.gif" alt="Star" width="186" height="60">
-</div>
+[March7thAssistant](https://github.com/moesnow/March7thAssistant) のデスクトップ版に **NetEaseクラウドゲーム** を追加したコミュニティフォークです。PC にゲームをインストールしたり、スマートフォンを接続したりせずに、ブラウザーで『崩壊：スターレイル』の日課を進められます。
 
-<br/>
+[ソースから起動](#ソースから起動) · [花萼を一度だけ試す](#花萼を一度だけ試す) · [曜日別の設定](#曜日別の設定) · [詳細ガイド（簡体字中国語）](assets/docs/NeteaseCloud.md)
 
-<div align="center">
+## クラウドサービスの選び方
 
-[简体中文](./README.md) | [繁體中文](./README_TW.md) | [English](./README_EN.md) | **日本語** | [한국어](./README_KR.md)
+| 設定 → 実行方法 | ゲーム画面 | 対応タスク |
+| --- | --- | --- |
+| **NetEaseクラウドゲーム**（試験運用中） | 通常エリア（普通区）の Android 版 | 開拓力消化、デイリー訓練、報酬受け取り、歴戦余韻、中国本土サーバー用の交換コード |
+| **クラウド・崩壊：スターレイル**（公式） | PC 版 | 日課、貨幣戦争、差分宇宙、混沌の記憶など |
 
-**このドキュメントは簡体字中国語版をもとに AI で翻訳しています。最終更新日: 2026-09-24。差異がある場合は簡体字中国語版を優先してください。**
+NetEase ではブラウザーの映像を読み取り、タップとスワイプで操作します。Android 端末と同じ `touch_720` を使い、ブラウザーの表示領域だけを 1280 × 720 に設定します。貨幣戦争や差分宇宙は NetEase では実行できません。
 
-**ゲーム内言語は現在、簡体字中国語のみ対応しています。**
+## ソースから起動
 
-クイックスタート: [使用チュートリアル](https://m7a.top/docs/#/assets/docs/Tutorial_ja_JP)
+このフォークではまだインストーラーを配布していません。[Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/)、Chrome または Chromium を用意してください。対応する Python は 3.12～3.14 です。以下では 3.12 を使います。
 
-困ったときは先にこちらを確認してください: [FAQ](https://m7a.top/docs/#/assets/docs/FAQ_ja_JP)
-
-</div>
-
-## 機能紹介
-
-- **日常**: 開拓力消化、デイリー訓練、報酬受け取り、委託、フィールド探索
-- **週常**: 歴戦余韻、模擬宇宙、差分宇宙、貨幣戦争、混沌の記憶、虚構叙事、末日の幻影
-- **雲・星穹鉄道**: バックグラウンド実行、ヘッドレス実行、[Docker](https://m7a.top/docs/#/assets/docs/Docker) 実行に対応
-- **ガチャ記録エクスポート**: [UIGF](https://uigf.org/zh/standards/uigf.html) / [SRGF](https://uigf.org/zh/standards/srgf.html) 標準に対応
-- **ツールボックス**: 自動会話、FPS アンロック、交換コード、タッチモード
-- デイリー訓練などの完了状況で **通知送信** に対応
-- タスク更新時や開拓力が指定値まで回復したときの **自動起動** に対応
-- タスク完了後の **音声通知、ゲーム自動終了、シャットダウンなど** に対応
-
-詳細は GUI 設定または [設定ファイル](assets/config/config.example.yaml) を参照してください｜QQ 群 [リンク](https://qm.qq.com/q/C3IryUWCQw)｜TG 群 [リンク](https://t.me/+ZgH5zpvFS8o0NGI1)｜Bilibili [リンク](https://space.bilibili.com/3706960664857075)
-
-## 画面イメージ
-
-![README](assets/screenshot/README.png)
-
-## 注意事項
-
-- 不具合があれば [Issue](https://github.com/moesnow/March7thAssistant/issues) へ、質問や相談は [Discussions](https://github.com/moesnow/March7thAssistant/discussions) へどうぞ。チャットグループは常時確認していません。
-- [PR](https://github.com/moesnow/March7thAssistant/pulls) は歓迎します。送る前に [貢献ガイド](CONTRIBUTING.md) を読んでください。
-
-## ダウンロードとインストール
-
-[Releases](https://github.com/moesnow/March7thAssistant/releases/latest) から最新版をダウンロードして解凍し、三月七アイコンの `March7th Launcher.exe` をダブルクリックして GUI を開きます。
-
-## ソースから実行
-
-完全な初心者であれば、上の配布版を使ってください。この先は見なくて構いません。
-
-Python 3.12～3.14 が必要です。
-
-Windows でターミナルから起動する場合は、管理者権限で PowerShell、Windows Terminal、または CMD を開くことを推奨します。Windows 11 24H2 以降であれば [Sudo for Windows](https://learn.microsoft.com/zh-cn/windows/advanced-settings/sudo/) も利用できます。
-
-```cmd
-# インストール（仮想環境の使用を推奨）
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-pip install -r requirements.txt
-python -m tools.i18n compile
-
-# GUI を起動
-python app.py
-
-# 完全実行を開始（すべてのサブコマンドを表示: python main.py -h）
-python main.py
-
-# 更新
-git pull
-git submodule update --init --recursive
-pip install -r requirements.txt
-python -m tools.i18n compile
-```
-
-`uv` を使う場合は、プロジェクト付属の `pyproject.toml` ワークフローをそのまま使うのがおすすめです。
-
-```cmd
-# インストール（uv を使用）
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-uv sync
+```sh
+git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
+cd March7thAssistant-netease
+uv sync --locked --python 3.12
 uv run python -m tools.i18n compile
-
-# GUI を起動
-uv run python app.py
-
-# CLI ヘルプを表示
-uv run python main.py -h
-
-# 完全実行を開始
-uv run python main.py
-
-# デイリー訓練を実行
-uv run python main.py daily
+uv run python app.py --data-dir ../m7a-netease
 ```
 
-<details>
-<summary>開発関連</summary>
+設定、ログイン状態、実行履歴はソースディレクトリと同じ階層の `m7a-netease` に保存されます。次回からはソースディレクトリで `--data-dir` を含む最後の行を実行してください。
 
-crop パラメータで使う切り抜き座標は、ツールボックスの「ゲーム画面キャプチャ」カードの「キャプチャ」機能で確認できます。
+### 初回ログイン
 
-</details>
+1. 初回の確認を済ませ、セットアップ画面または「設定 → 実行方法」で「NetEaseクラウドゲーム」を選び、「ブラウザーを開いてログイン」を押します。
+2. 電話番号の入力後、**「密码登录」（パスワードでログイン）** を選びます。「下一步」を押すと SMS が送信されます。
+3. **通常エリアに入ると無料プレイ時間を消費します。** ゲーム内でログインを求められたら手動でログインし、キャラクターを確認します。ゲームの表示言語は簡体字中国語にしてください。
+4. ゲームのメイン画面が表示されたら、アシスタントで「完了してブラウザーを閉じる」を押し、保存が終わるまで待ちます。
 
----
+### 花萼を一度だけ試す
 
-このプロジェクトが気に入ったら、WeChat で作者にコーヒーをご馳走できます ☕
+初回はブラウザーを表示したまま確認してください。実際に開拓力を消費します。
 
-支援は開発と保守の大きな助けになります。
+1. 「タスク → 開拓力消化 → 開拓力プラン」に「疑似花萼（金）・回憶の蕾」だけを **1 回** 登録し、「計画完了後も開拓力を消費」をオフにします。
+2. 「燃料を使用」と「予備開拓力を使用」をオフにし、「概要」から「開拓力消化」だけを実行します。
+3. 「実行 → 実行履歴」でクリア回数が 1 回であることを確認します。初期設定では完了した項目がプランから消えるので、次の実行前にプランと既定の周回先を確認してください。
 
-![sponsor](assets/app/images/sponsor.jpg)
+動作を確認したら、日課を選んで「一括実行を開始」を押します。バックグラウンドで動かすには「設定 → 実行方法」でウィンドウなしモードを有効にします。
 
----
+## 曜日別の設定
 
-## 関連プロジェクト
+実行方法はデータディレクトリごとに保存されます。同じキャラクターでサービスを使い分けるには、スケジュールを 2 件設定します。
 
-March7thAssistant は以下のオープンソースプロジェクトおよび実行時依存に支えられています。保守者と貢献者の皆さんに感謝します。
+**月曜日は公式クラウド。** アシスタントを終了し、別のデータディレクトリで起動します。
 
-- 模擬宇宙自動化 [https://github.com/CHNZYX/Auto_Simulated_Universe](https://github.com/CHNZYX/Auto_Simulated_Universe): 模擬宇宙関連機能を提供
-- フィールド探索自動化 [https://github.com/linruowuyin/Fhoe-Rail](https://github.com/linruowuyin/Fhoe-Rail): 鋤大地関連機能を提供
-- OCR 文字認識 [https://github.com/RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR): ゲーム内文字認識を提供
-- GUI コンポーネントライブラリ [https://github.com/zhiyiYo/PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets): 主要な UI コンポーネントと操作体験を提供
-- Mirror酱 [https://github.com/MirrorChyan/docs](https://github.com/MirrorChyan/docs): 更新確認、配布、CDN 加速関連機能を提供
-- 画像処理と自動化関連依存 `OpenCV`、`PyAutoGUI` など: スクリーンショット取得、画像処理、基本的な自動化を提供
-- 推論高速化関連依存 `ONNX Runtime`、`OpenVINO`: OCR とモデル推論に CPU / GPU 高速化を提供
+```sh
+uv run python app.py --data-dir ../m7a-official
+```
 
-このほかにも `requirements.txt` には多くの低レベル依存が含まれています。ここに挙げていないプロジェクトにも感謝します。
+公式クラウドで同じキャラクターにログインし、週次タスクを有効にします。「実行 → スケジュール」で月曜日だけ「完全実行」を設定し、アシスタントを起動したままにします。
 
-## Contributors
-<a href="https://github.com/moesnow/March7thAssistant/graphs/contributors">
+**火曜日から日曜日は NetEase。** OS のスケジューラーでこの 6 日間を指定し、ソースディレクトリを作業ディレクトリにして次のコマンドを実行します。
 
-  <img src="https://contrib.rocks/image?repo=moesnow/March7thAssistant" />
+```sh
+uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-finish None --scheduled
+```
 
-</a>
+両方が同時に起動しないようにしてください。進捗は別々に記録されるため、歴戦余韻と交換コードの自動入力は片方だけで有効にすることをおすすめします。
 
-## Stargazers over time
+## 制限と対処方法
 
-<a href="https://star-history.dera.page/#moesnow/March7thAssistant">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
- </picture>
-</a>
+- 順番待ちの上限は初期設定で 10 分です。無料時間が読み取れない場合や残り 1 分未満の場合は停止します。時間の自動購入は行いません。
+- 左端のフローティングボタンは自動で非表示になります。別のポップアップがタップ位置を覆うと入力を停止します。ブラウザーを表示して確認してください。
+- 映像が止まった場合や切断時には最大 2 回まで再接続を試みます。戦闘が中断した場合は、再実行前に残りの開拓力を確認してください。
+- ログインが切れたらブラウザーを表示して再ログインします。「ログイン状態の移行」で書き出したファイルは **アカウントへのログインに使えます。** ご自身の端末間だけで扱い、公開しないでください。
+
+Linux のヘッドレス Chromium で花萼を 1 回クリアしました。Windows の Chrome では 2 回に分けて開拓力消化、デイリー訓練、報酬受け取りを確認しました。報酬認識の修正後に日課を通しで実行するテスト、実際の順番待ちと時間切れ、戦闘中の再接続、macOS、Docker イメージのビルドは未検証です。[検証記録](assets/docs/NeteaseCloud.md#本次验证)と [Docker の設定](assets/docs/NeteaseCloud.md#docker-部署)は簡体字中国語です。
+
+## 更新と切り替え
+
+アプリ内の更新先は上流プロジェクトです。このフォークはソースディレクトリで以下を実行して更新し、元の `--data-dir` を指定して起動してください。
+
+```sh
+git pull --ff-only
+git submodule update --init --recursive
+uv sync --locked
+uv run python -m tools.i18n compile
+```
+
+公式クラウドに戻すときは、NetEase のスケジュールを無効にし、実行中のタスクが終わってから「設定 → 実行方法」で公式クラウドを選ぶか、公式クラウド用のデータディレクトリで起動します。
+
+アプリ、画像認識用の素材、タスクを開発した [moesnow 氏と上流プロジェクトの貢献者](https://github.com/moesnow/March7thAssistant/graphs/contributors) に感謝します。ライセンスは [GNU GPL v3](LICENSE) です。上流への提案は [PR #1770](https://github.com/moesnow/March7thAssistant/pull/1770) をご覧ください。

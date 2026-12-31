@@ -1,169 +1,110 @@
-<div align="center">
-  <h1 align="center">
-    <img src="./assets/screenshot/March7th.png" width="200">
-    <br/>
-    March7thAssistant
-  </h1>
-  <a href="https://trendshift.io/repositories/3892" target="_blank"><img src="https://trendshift.io/api/badge/repositories/3892" alt="moesnow%2FMarch7thAssistant | Trendshift" style="width: 200px; height: 46px;" width="250" height="46"/></a>
-</div>
+<img align="right" src="./assets/app/images/mascot/chibi_cloud.webp" width="132" alt="坐在雲上操作電腦的三月七">
 
-<br/>
+# 三月七小助手 · 網易雲遊戲版
 
-<div align="center">
-🌟 點一下右上角的 Star，GitHub 首頁就能收到軟體更新通知了。
-</div>
+[简体中文](README.md) · **繁體中文** · [English](README_EN.md) · [日本語](README_JA.md) · [한국어](README_KR.md)
 
-<div align="center">
-    <img src="assets/screenshot/star.gif" alt="Star" width="186" height="60">
-</div>
+本專案以 [moesnow/March7thAssistant](https://github.com/moesnow/March7thAssistant) 為基礎，為桌面版新增了 **網易雲遊戲**。你可以在瀏覽器裡完成《崩壞：星穹鐵道》的日常任務，電腦上不必安裝遊戲，也不用連接手機。
 
-<br/>
+[從原始碼啟動](#從原始碼啟動) · [試刷一次花萼](#試刷一次花萼) · [按星期安排任務](#按星期安排任務) · [網易雲遊戲詳細指南（簡中）](assets/docs/NeteaseCloud.md)
 
-<div align="center">
+## 兩種雲遊戲怎麼選
 
-[简体中文](./README.md) | **繁體中文** | [English](./README_EN.md) | [日本語](./README_JA.md) | [한국어](./README_KR.md)
+| 在「設定 → 執行方式」中選擇 | 遊戲介面 | 適合的任務 |
+| --- | --- | --- |
+| **網易雲遊戲**（實驗性） | 普通區 Android 版，觸控操作 | 清體力、每日實訓、領取獎勵、歷戰餘響、中國大陸伺服器兌換碼 |
+| **雲·星穹鐵道**（米哈遊官方） | 桌面版，鍵鼠操作 | 日常，以及貨幣戰爭、差分宇宙、混沌回憶等每週任務 |
 
-**此文件由 AI 根據簡體中文版翻譯。最後更新：2026-09-24。如有差異，請以簡體中文版為準。**
+網易模式透過瀏覽器擷取畫面、模擬點按和滑動，與 Android 裝置共用 `touch_720` 任務流程。小助手會自動設定 1280 × 720 的橫向畫面，無需調整桌面解析度。**貨幣戰爭、差分宇宙等桌面任務在網易模式下不可用。**
 
-**遊戲內語言目前僅支援簡體中文。**
+本地客戶端、Android 裝置（ADB）和 PlayCover 也可以繼續使用，詳見[通用設定](assets/docs/Reference_zh_TW.md)。
 
-快速上手，請訪問：[使用教程](https://m7a.top/docs/#/assets/docs/Tutorial_zh_TW)
+## 從原始碼啟動
 
-安卓手機使用者，請看：[安卓版使用教程](https://m7a.top/docs/#/assets/docs/Android_zh_TW)
+這個分支尚未提供安裝檔。請用以下指令取得原始碼，原本安裝的上游版本可以保留。
 
-遇到問題，請先查看：[FAQ](https://m7a.top/docs/#/assets/docs/FAQ_zh_TW)
+準備好 [Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Chrome 或 Chromium。專案支援 Python 3.12 至 3.14，下面用 uv 準備 Python 3.12 環境。
 
-</div>
-
-## 功能簡介
-
-- **日常**：清體力、每日實訓、領取獎勵、委託、鋤大地
-- **周常**：歷戰餘響、模擬宇宙、差分宇宙、貨幣戰爭、混沌回憶、虛構敘事、末日幻影
-- **雲·星穹鐵道**：支援背景執行、無視窗執行與 [Docker](https://m7a.top/docs/#/assets/docs/Docker) 執行
-- **安卓版**：直接安裝在手機上，支援**免授權「網頁版」**（App 內開啟官服雲·星穹鐵道網頁版，不用 Shizuku / Root）與**背景虛擬螢幕**兩種方式，支援日常、每日實訓與清體力，詳見 [安卓版使用教程](https://m7a.top/docs/#/assets/docs/Android_zh_TW)
-- **macOS 版**：Apple 晶片的 Mac 直接安裝，可以使用雲·星穹鐵道（系統內建 WebKit，不用另裝瀏覽器）、PlayCover 或透過 ADB 連線的安卓裝置執行，支援應用程式內自動更新，詳見 [使用教程](https://m7a.top/docs/#/assets/docs/Tutorial_zh_TW?id=macos)
-- **多帳號輪流**：Windows 本地客戶端可以新增多個帳號，依序輪流完成任務；國服官服直接在遊戲登入框裡換號，定時計劃和 `m7a.exe --account` 也能依帳號執行，詳見 [功能與設定詳解](https://m7a.top/docs/#/assets/docs/Reference_zh_TW?id=賬號與多賬號輪流)
-- **抽卡記錄導出**：支援 [UIGF](https://uigf.org/zh/standards/uigf.html) / [SRGF](https://uigf.org/zh/standards/srgf.html) 標準
-- **工具箱**：自動對話、解鎖幀率、兌換碼、觸控模式
-- 每日實訓等任務的完成情況支援 **訊息推送**
-- 任務刷新或體力恢復到指定值後支援 **自動啟動**
-- 任務完成後支援 **聲音提示、自動關閉遊戲或關機等**
-
-詳情見圖形介面設定或 [配置文件](assets/config/config.example.yaml)｜QQ群 [點擊跳轉](https://qm.qq.com/q/C3IryUWCQw)｜TG群 [點擊跳轉](https://t.me/+ZgH5zpvFS8o0NGI1)｜哔哩哔哩 [點擊跳轉](https://space.bilibili.com/3706960664857075)
-
-## 介面展示
-
-![README](assets/screenshot/README.png)
-
-![安卓版](assets/screenshot/README_Android.png)
-
-## 注意事項
-
-- 遇到錯誤請在 [Issue](https://github.com/moesnow/March7thAssistant/issues) 反饋，提問討論可以在 [Discussions](https://github.com/moesnow/March7thAssistant/discussions)，群聊隨緣看。
-- 歡迎 [PR](https://github.com/moesnow/March7thAssistant/pulls)，提交前請先閱讀 [貢獻指南](CONTRIBUTING.md)。
-
-## 下載安裝
-
-Windows 使用者請前往 [Releases](https://github.com/moesnow/March7thAssistant/releases/latest) 下載後解壓，雙擊三月七圖示的 `March7th Launcher.exe` 打開圖形介面。
-
-macOS（Apple Silicon，M 系列晶片，macOS 15 及以上）請在同一頁面下載 `March7thAssistant_full_macos_arm64.dmg`，打開後將「三月七小助手」（磁碟檔名 `March7th Assistant.app`）拖入「應用程式（Applications）」即可使用。本專案未經過蘋果公證，首次開啟如遇到「已損壞，無法打開」或「無法驗證開發者」等安全提示，請參考 [使用教程](https://m7a.top/docs/#/assets/docs/Tutorial_zh_TW?id=macos) 或 [FAQ](https://m7a.top/docs/#/assets/docs/FAQ_zh_TW) 清除單一應用程式隔離標記或放行。
-
-安卓手機請在同一頁面下載 `March7thAssistant_full_android.apk` 安裝，打開後可直接選免授權的「網頁版」登入官服雲·星穹鐵道，或依照 App 內的權限引導完成 Shizuku / Root 授權使用背景虛擬螢幕，詳見 [安卓版使用教程](https://m7a.top/docs/#/assets/docs/Android_zh_TW)。
-
-## 原始碼執行
-
-如果你是完全不懂的小白，請直接使用上面的方式下載安裝，可以不用往下看。
-
-需要 Python 3.12 至 3.14。
-
-Windows 下如果透過終端啟動，建議使用系統管理員模式開啟 PowerShell、Windows Terminal 或 CMD；Windows 11 24H2 及以上也可以依照 [Sudo for Windows](https://learn.microsoft.com/zh-cn/windows/advanced-settings/sudo/) 的方式執行。
-
-```cmd
-# 安裝（建議使用虛擬環境）
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-pip install -r requirements.txt
-python -m tools.i18n compile
-
-# 啟動圖形介面
-python app.py
-
-# 執行完整運行（查看全部子命令：python main.py -h）
-python main.py
-
-# 更新
-git pull
-git submodule update --init --recursive
-pip install -r requirements.txt
-python -m tools.i18n compile
-```
-
-如果使用 `uv`，建議直接使用專案內建的 `pyproject.toml` 工作流：
-
-```cmd
-# 安裝（使用 uv）
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-uv sync
+```sh
+git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
+cd March7thAssistant-netease
+uv sync --locked --python 3.12
 uv run python -m tools.i18n compile
-
-# 啟動圖形介面
-uv run python app.py
-
-# 查看命令列說明
-uv run python main.py -h
-
-# 執行完整運行
-uv run python main.py
-
-# 執行每日實訓
-uv run python main.py daily
+uv run python app.py --data-dir ../m7a-netease
 ```
 
-<details>
-<summary>開發相關</summary>
+最後一行開啟圖形介面。範例將設定、登入狀態和執行紀錄放在原始碼目錄旁的 `m7a-netease` 資料夾裡。下次從原始碼目錄執行最後一行即可，記得保留 `--data-dir` 參數。
 
-如需取得 crop 參數表示的裁切座標，可以使用小助手工具箱內「遊戲截圖」卡片的「捕捉」功能。
+### 首次登入
 
-</details>
+1. 完成首次使用確認，在精靈或「設定 → 執行方式」選擇「網易雲遊戲」，點「開啟瀏覽器準備登入」。
+2. 手動登入網易帳號。輸入手機號碼後點 **「密码登录」（密碼登入）**，不要點會傳送簡訊驗證碼的「下一步」。
+3. 小助手會進入普通區，**從這時起就會消耗免費時數**。如遊戲要求登入米哈遊帳號，請在遊戲內完成登入。進入主介面後核對角色，並把遊戲語言設為簡體中文。
+4. 回到小助手，點「完成並關閉瀏覽器」。等登入狀態儲存完畢，再啟動任務。
 
----
+### 試刷一次花萼
 
-如果喜歡本專案，可以微信贊助請作者喝一杯咖啡 ☕
+第一次建議保留瀏覽器視窗，親自看一輪。下面的操作會實際消耗開拓力。
 
-你的支持就是作者開發與維護專案的動力。
+1. 在「任務 → 清體力 → 體力計畫」裡只放一項 **擬造花萼（金）· 回憶之蕾 × 1**，取消勾選「完成計畫後繼續清體力」。
+2. 關閉「使用燃料」和「使用後備開拓力」。在總覽單獨啟動「清體力」。
+3. 開啟「執行 → 執行紀錄」，確認只完成了 1 次挑戰並正常退出。體力計畫預設會移除已完成的項目，**再次執行前先檢查計畫和預設副本**。
 
-![sponsor](assets/app/images/sponsor.jpg)
+試跑成功後，可以在「任務」裡選好每天要做的項目，再點「開始完整執行」。需要背景執行時，到「設定 → 執行方式」開啟「啟用無視窗模式（背景執行）」。
 
----
+## 按星期安排任務
 
-## 相關專案
+同一個角色可以在週一用官方雲完成每週任務，週二到週日用網易雲做日常。每個資料目錄儲存一種執行方式，用兩個排程分別啟動。
 
-March7thAssistant 離不開以下開源專案與執行期依賴的幫助，感謝所有維護者與貢獻者：
+**週一用官方雲。** 結束小助手，用單獨的資料目錄開啟圖形介面。
 
-- 模擬宇宙自動化 [https://github.com/CHNZYX/Auto_Simulated_Universe](https://github.com/CHNZYX/Auto_Simulated_Universe)：提供模擬宇宙相關能力
-- 鋤大地自動化 [https://github.com/linruowuyin/Fhoe-Rail](https://github.com/linruowuyin/Fhoe-Rail)：提供鋤大地相關能力
-- OCR 文字識別 [https://github.com/RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR)：提供遊戲內文字識別能力
-- 圖形介面元件庫 [https://github.com/zhiyiYo/PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets)：提供主要介面元件與互動體驗
-- Mirror醬 [https://github.com/MirrorChyan/docs](https://github.com/MirrorChyan/docs)：提供更新檢查、下載分發與 CDN 加速相關能力
-- 圖像處理與自動化相關依賴 `OpenCV`、`PyAutoGUI` 等：提供截圖採集、圖像處理與基礎自動化能力
-- 推理加速相關依賴 `ONNX Runtime`、`OpenVINO`：為 OCR 和模型推理提供 CPU / GPU 加速支援
+```sh
+uv run python app.py --data-dir ../m7a-official
+```
 
-此外，`requirements.txt` 中還包含大量底層依賴，這裡不一一列出；同樣感謝這些專案對本專案的支援。
+選擇「雲·星穹鐵道」，確認登入的是同一個角色並啟用所需每週任務。在「執行 → 定時計畫」新增「完整運行」，只勾週一。小助手要在觸發前啟動，可以縮小至系統匣。
 
-## Contributors
-<a href="https://github.com/moesnow/March7thAssistant/graphs/contributors">
+**週二到週日用網易雲。** 沿用上面準備好的 `../m7a-netease`。在作業系統的排程工具中把工作目錄設為原始碼目錄，只勾週二到週日，執行以下指令。
 
-  <img src="https://contrib.rocks/image?repo=moesnow/March7thAssistant" />
+```sh
+uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-finish None --scheduled
+```
 
-</a>
+兩個目錄各自記錄進度。建議只在一邊啟用歷戰餘響和自動兌換功能，避免重複執行。檢查兩個排程的下次執行時間，避免同時操作同一角色。Windows 上如需顯示瀏覽器，請在工作排程器中選擇「只有使用者登入時才執行」。
 
-## Stargazers over time
+## 執行中遇到問題
 
-<a href="https://star-history.dera.page/#moesnow/March7thAssistant">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
- </picture>
-</a>
+| 現象 | 小助手的處理和下一步 |
+| --- | --- |
+| 排隊一直沒進遊戲 | 預設最多等 10 分鐘。可以在「執行方式」調整「網易最大排隊時間（秒）」 |
+| 免費時數讀不到或不足 1 分鐘 | 停止進入遊戲，不會自動購買時數。先在網易普通區確認餘額 |
+| 左側懸浮球或網頁選單遮擋畫面 | 小助手會隱藏懸浮球。其他彈窗擋住落點時會停止點選，看到 `input_obstructed` 可切回有視窗模式檢查 |
+| 畫面停住或斷線 | 最多嘗試重新連線兩次。若副本中途斷線，重試前先核對執行紀錄和剩餘開拓力 |
+| 無視窗模式提示登入失效 | 回到「開啟瀏覽器準備登入」重新登入。換電腦可用「移轉登入狀態」匯出和匯入 |
+
+**登入狀態檔案可以直接用於登入帳號。** 只在自己的裝置間私下傳輸。請勿把登入狀態、瀏覽器資料、完整設定或含帳號資訊的截圖上傳到 GitHub。
+
+## 實測範圍與部署
+
+在 Linux 上，無視窗執行的 Chromium 已完成一次「回憶之蕾」挑戰。在 Windows 上，使用有視窗的 Chrome 分兩次完成了清體力、每日實訓和領獎。修復領獎辨識後，尚未連續跑完一輪完整日常。實際排隊、時數用盡和副本中途斷線恢復仍待驗證。
+
+- [實測記錄](assets/docs/NeteaseCloud.md#本次验证)包含副本結算、懸浮球防誤觸和兌換碼輸入的驗證結果。
+- [Docker 部署](assets/docs/NeteaseCloud.md#docker-部署)使用本分支的 [Compose 檔案](docker-compose.netease.yml) 從原始碼建置。先在桌面完成登入。完整映像檔和 macOS 上的網易模式尚未實機驗證。
+- [設定範例](assets/config/config.example.yaml)列出了瀏覽器、逾時和任務參數。執行 `uv run python main.py --data-dir ../m7a-netease --list` 可以檢視目前設定支援的指令。
+
+## 更新與切回
+
+程式內的更新來源仍指向上游。要保留這個分支的功能，請在原始碼目錄更新，隨後用原來的 `--data-dir` 啟動。
+
+```sh
+git pull --ff-only
+git submodule update --init --recursive
+uv sync --locked
+uv run python -m tools.i18n compile
+```
+
+想改回官方雲遊戲，先停用網易的定時計畫，等目前的任務結束後，在「設定 → 執行方式」選擇「雲·星穹鐵道」。如果已經按星期分開設定，直接使用官方雲的資料目錄即可。
+
+## 專案來源
+
+感謝 [moesnow 和原專案貢獻者](https://github.com/moesnow/March7thAssistant/graphs/contributors) 提供桌面介面、辨識資源和自動化任務。本分支沿用 [GNU GPL v3](LICENSE)。網易雲遊戲適配的上游討論見 [PR #1770](https://github.com/moesnow/March7thAssistant/pull/1770)。

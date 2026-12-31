@@ -1,158 +1,93 @@
-<div align="center">
-  <h1 align="center">
-    <img src="./assets/screenshot/March7th.png" width="200">
-    <br/>
-    March7thAssistant
-  </h1>
-  <a href="https://trendshift.io/repositories/3892" target="_blank"><img src="https://trendshift.io/api/badge/repositories/3892" alt="moesnow%2FMarch7thAssistant | Trendshift" style="width: 200px; height: 46px;" width="250" height="46"/></a>
-</div>
+<img align="right" src="./assets/app/images/mascot/chibi_cloud.webp" width="132" alt="March 7th using a laptop on a cloud">
 
-<br/>
+# March7th Assistant for NetEase Cloud Gaming
 
-<div align="center">
-🌟 Click the Star in the upper-right corner to get update notifications for this project on GitHub.
-</div>
+[简体中文](README.md) · [繁體中文](README_TW.md) · **English** · [日本語](README_JA.md) · [한국어](README_KR.md)
 
-<div align="center">
-    <img src="assets/screenshot/star.gif" alt="Star" width="186" height="60">
-</div>
+This community fork of [March7thAssistant](https://github.com/moesnow/March7thAssistant) adds **NetEase Cloud Gaming** to the desktop app. Run daily tasks in *Honkai: Star Rail* through Chrome or Chromium without installing the game locally or connecting a phone.
 
-<br/>
+[Run from source](#run-from-source) · [Try one Calyx wave](#try-one-calyx-wave) · [Weekly schedule](#weekly-schedule) · [Detailed guide in Chinese](assets/docs/NeteaseCloud.md)
 
-<div align="center">
+## Choose a cloud service
 
-[简体中文](./README.md) | [繁體中文](./README_TW.md) | **English** | [日本語](./README_JA.md) | [한국어](./README_KR.md)
+| Settings → Run mode | Game interface | Tasks |
+| --- | --- | --- |
+| **NetEase Cloud Gaming** (experimental) | Android on the Standard tier (普通区) | Spend Power, Daily Training, rewards, Echo of War and redemption codes for mainland China |
+| **Cloud StarRail** (HoYoverse) | Desktop | Dailies, Currency Wars, Divergent Universe, Memory of Chaos and other weekly tasks |
 
-**This document was translated from the Simplified Chinese version using AI. Last updated: 2026-09-24. If anything differs, the Simplified Chinese version takes precedence.**
+NetEase uses the same `touch_720` tasks as an Android device. The assistant captures the browser video and sends taps and swipes at 1280 × 720. You can keep your desktop resolution. Desktop tasks such as Currency Wars and Divergent Universe require another run mode.
 
-**The in-game language currently supports Simplified Chinese only.**
+## Run from source
 
-Quick start: [Tutorial](https://m7a.top/docs/#/assets/docs/Tutorial_en_US)
+This fork has no packaged release yet. Install [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/) and Chrome or Chromium. The project supports Python 3.12–3.14. These commands use Python 3.12.
 
-Before asking for help, please check: [FAQ](https://m7a.top/docs/#/assets/docs/FAQ_en_US)
-
-</div>
-
-## Feature Overview
-
-- **Daily**: Spend Trailblaze Power, Daily Training, claim rewards, dispatch, field farming
-- **Weekly**: Echo of War, Simulated Universe, Divergent Universe, Currency Wars, Memory of Chaos, Pure Fiction, Apocalyptic Shadow
-- **Cloud Honkai: Star Rail**: Supports background execution, headless execution, and [Docker](https://m7a.top/docs/#/assets/docs/Docker) deployment
-- **Gacha record export**: Supports the [UIGF](https://uigf.org/zh/standards/uigf.html) / [SRGF](https://uigf.org/zh/standards/srgf.html) standards
-- **Toolbox**: Auto dialogue, FPS unlock, redemption codes, touch mode
-- Task results such as Daily Training support **push notifications**
-- Supports **automatic start** after task refresh or when Trailblaze Power recovers to a specified value
-- Supports **sound alerts, automatic game exit, shutdown, and more** after tasks finish
-
-For details, see the GUI settings or the [configuration file](assets/config/config.example.yaml) | QQ group [Join here](https://qm.qq.com/q/C3IryUWCQw) | TG group [Join here](https://t.me/+ZgH5zpvFS8o0NGI1) | Bilibili [Visit here](https://space.bilibili.com/3706960664857075)
-
-## Interface Preview
-
-![README](assets/screenshot/README.png)
-
-## Notes
-
-- If you encounter problems, please report them in [Issues](https://github.com/moesnow/March7thAssistant/issues). Questions and discussions belong in [Discussions](https://github.com/moesnow/March7thAssistant/discussions). Chat groups are checked only occasionally.
-- Pull requests are welcome. Please read the [contribution guide](CONTRIBUTING.md) before submitting.
-
-## Download and Installation
-
-Download the latest release from [Releases](https://github.com/moesnow/March7thAssistant/releases/latest), extract it, and double-click `March7th Launcher.exe` with the March 7th icon to open the GUI.
-
-## Running from Source
-
-If you are completely new to this, use the packaged release above. You can ignore the rest of this section.
-
-Use Python 3.12 through 3.14.
-
-On Windows, if you launch from a terminal, it is recommended to open PowerShell, Windows Terminal, or CMD as Administrator. On Windows 11 24H2 or later, you can also use [Sudo for Windows](https://learn.microsoft.com/zh-cn/windows/advanced-settings/sudo/).
-
-```cmd
-# Installation (using venv is recommended)
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-pip install -r requirements.txt
-python -m tools.i18n compile
-
-# Launch the GUI
-python app.py
-
-# Run the full workflow (see all subcommands: python main.py -h)
-python main.py
-
-# Update
-git pull
-git submodule update --init --recursive
-pip install -r requirements.txt
-python -m tools.i18n compile
-```
-
-If you use `uv`, it is recommended to use the built-in `pyproject.toml` workflow directly:
-
-```cmd
-# Installation (using uv)
-git clone --recurse-submodules https://github.com/moesnow/March7thAssistant
-cd March7thAssistant
-uv sync
+```sh
+git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
+cd March7thAssistant-netease
+uv sync --locked --python 3.12
 uv run python -m tools.i18n compile
-
-# Launch the GUI
-uv run python app.py
-
-# Show CLI help
-uv run python main.py -h
-
-# Run the full workflow
-uv run python main.py
-
-# Run Daily Training
-uv run python main.py daily
+uv run python app.py --data-dir ../m7a-netease
 ```
 
-<details>
-<summary>Development Notes</summary>
+Run the last line from the source directory each time you open the app. The `--data-dir` option keeps your settings, session and run history in a separate folder next to the source directory.
 
-To obtain the crop coordinates used by crop parameters, use the "Capture" button on the "Game Screenshot" card in the toolbox.
+### Sign in
 
-</details>
+1. Complete the first-use prompt. In the setup wizard or **Settings → Run mode**, choose **NetEase Cloud Gaming** and click **Open browser to sign in**.
+2. Enter your phone number and choose **密码登录** (password sign-in). The **下一步** button triggers an SMS.
+3. **Free play time starts counting down when you enter the Standard tier.** Sign in to the game separately if prompted. Verify your character and set the in-game text to **Simplified Chinese**.
+4. Once you reach the game’s main screen, click **Finish and close browser** in the assistant. Wait for the session to save.
 
----
+### Try one Calyx wave
 
-If you like this project, you can support the author with a coffee via WeChat ☕
+Keep the browser visible for the first run. This test spends Trailblaze Power.
 
-Your support helps keep the project developed and maintained.
+1. In **Task → Spend Power → Power Plan**, add only **Calyx (Golden) → Bud of Memories**, set the count to **1** and clear **Continue farming after the plan**.
+2. Turn off **Use Fuel** and **Use Reserved Trailblaze Power**. Start **Spend Power** on its own from **Overview**.
+3. Check **Run → Run history** for one completed wave. Completed entries leave the plan by default. Check the plan and the default stage before running again.
 
-![sponsor](assets/app/images/sponsor.jpg)
+Once the test succeeds, select your daily tasks and use **Start full run**. For background operation, enable headless mode in **Settings → Run mode**.
 
----
+## Weekly schedule
 
-## Related Projects
+Each data directory stores one run mode. To play the same character on two services, set up two schedules.
 
-March7thAssistant depends on the following open-source projects and runtime dependencies. Thanks to all maintainers and contributors.
+**Monday on Cloud StarRail.** Exit the assistant, then open it with a separate directory.
 
-- Simulated Universe automation [https://github.com/CHNZYX/Auto_Simulated_Universe](https://github.com/CHNZYX/Auto_Simulated_Universe): provides Simulated Universe related capabilities
-- Field farming automation [https://github.com/linruowuyin/Fhoe-Rail](https://github.com/linruowuyin/Fhoe-Rail): provides field farming related capabilities
-- OCR text recognition [https://github.com/RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR): provides in-game text recognition
-- GUI component library [https://github.com/zhiyiYo/PyQt-Fluent-Widgets](https://github.com/zhiyiYo/PyQt-Fluent-Widgets): provides the main interface components and interaction experience
-- MirrorChyan [https://github.com/MirrorChyan/docs](https://github.com/MirrorChyan/docs): provides update checking, download distribution, and CDN acceleration related capabilities
-- Image processing and automation related dependencies `OpenCV`, `PyAutoGUI`, and others: provide screenshot capture, image processing, and foundational automation capabilities
-- Inference acceleration related dependencies `ONNX Runtime`, `OpenVINO`: provide CPU / GPU acceleration for OCR and model inference
+```sh
+uv run python app.py --data-dir ../m7a-official
+```
 
-Additionally, `requirements.txt` contains many lower-level dependencies that are not listed one by one here. Thanks as well to those projects for supporting this project.
+Choose Cloud StarRail, sign in to the same character and enable the weekly tasks you want. Add a Monday-only **Full Run** under **Run → Schedule**. Keep the app running in the system tray.
 
-## Contributors
-<a href="https://github.com/moesnow/March7thAssistant/graphs/contributors">
+**Tuesday through Sunday on NetEase.** Use your operating system’s scheduler to run the following command from the source directory on those six days.
 
-  <img src="https://contrib.rocks/image?repo=moesnow/March7thAssistant" />
+```sh
+uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-finish None --scheduled
+```
 
-</a>
+Keep the schedules from overlapping. Progress is tracked separately, so enable Echo of War and automatic code redemption in only one directory.
 
-## Stargazers over time
+## Limits and troubleshooting
 
-<a href="https://star-history.dera.page/#moesnow/March7thAssistant">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
-   <img alt="Star History Chart" src="https://star-history.dera.page/svg?repos=moesnow/March7thAssistant" />
- </picture>
-</a>
+- The default queue limit is 10 minutes. The assistant stops if it cannot read the free balance or less than a minute remains. It never buys time.
+- The assistant hides the floating button on the left and stops tapping if a web overlay blocks the target. Check the page with the browser visible.
+- Video stalls or disconnects trigger up to two reconnection attempts. Check your remaining Power before retrying an interrupted fight.
+- To renew an expired session, sign in again with the browser visible. **Transfer session** lets you move it between your own devices. **Anyone with the exported file may be able to sign in. Keep it private.**
+
+A headless Linux run cleared one Calyx wave. On Windows, two browser runs covered farming, Daily Training and rewards. A continuous full run after the reward fix, live queues, time expiry, mid-battle recovery, macOS and the full Docker build still need verification. See the [test notes](assets/docs/NeteaseCloud.md#本次验证) and [Docker setup](assets/docs/NeteaseCloud.md#docker-部署) in Chinese.
+
+## Update or switch back
+
+The in-app updater follows upstream. To keep this fork, update from the source directory, then restart with the same `--data-dir`.
+
+```sh
+git pull --ff-only
+git submodule update --init --recursive
+uv sync --locked
+uv run python -m tools.i18n compile
+```
+
+To switch back, disable the NetEase schedule, wait for the active run to finish and choose **Cloud StarRail** under **Settings → Run mode**, or open your existing Cloud StarRail data directory.
+
+Thanks to [moesnow and the upstream contributors](https://github.com/moesnow/March7thAssistant/graphs/contributors) for the app, recognition assets and automation tasks. This fork uses the [GNU GPL v3](LICENSE). See [PR #1770](https://github.com/moesnow/March7thAssistant/pull/1770) for the upstream NetEase proposal.
