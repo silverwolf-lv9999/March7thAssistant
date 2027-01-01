@@ -75,7 +75,7 @@ uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-f
 - 화면이 멈추거나 연결이 끊기면 최대 두 번 재연결을 시도합니다. 전투가 중단됐다면 다시 실행하기 전에 남은 개척력을 확인하세요.
 - 로그인이 만료됐다면 브라우저에서 다시 로그인하세요. **로그인 상태 이전**으로 내보낸 파일은 **계정 로그인에 사용할 수 있습니다.** 본인 기기 사이에서만 옮기고 공개하지 마세요.
 
-Linux에서는 창 없이 Chromium으로 고치를 한 번 완료했습니다. Windows에서는 Chrome 창을 띄우고 두 차례에 걸쳐 개척력 소모, 일일 훈련, 보상 수령을 확인했습니다. 보상 인식 수정 후 일일 작업 전체를 한 번에 실행하는 경우, 실제 대기열과 시간 만료, 전투 중 재연결, macOS, Docker 이미지 빌드는 아직 검증하지 못했습니다. [테스트 기록](assets/docs/NeteaseCloud.md#本次验证)과 [Docker 설정](assets/docs/NeteaseCloud.md#docker-部署)은 중국어 간체로 제공됩니다.
+Linux에서는 창 없이 Chromium으로 고치를 한 번 완료했습니다. 2027-01-01에는 Windows에서 Chrome 창을 띄우고 침식된 터널 6회, 일일 훈련 500/500, 보상 수령을 한 번의 전체 실행으로 완료한 뒤 정상 종료했습니다. 장기간 예약 실행의 안정성, 실제 대기열과 시간 만료, 전투 중 재연결, macOS, Docker 이미지 빌드는 아직 검증하지 못했습니다. [테스트 기록](assets/docs/NeteaseCloud.md#本次验证)과 [Docker 설정](assets/docs/NeteaseCloud.md#docker-部署)은 중국어 간체로 제공됩니다.
 
 ## 업데이트 및 공식 클라우드로 복귀
 

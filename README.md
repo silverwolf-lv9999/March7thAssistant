@@ -86,7 +86,7 @@ uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-f
 
 ## 实测范围与部署
 
-在 Linux 上，无窗口运行的 Chromium 已完成一次「回忆之蕾」挑战。在 Windows 上，使用有窗口的 Chrome 分两次完成了清体力、每日实训和领奖。修复领奖识别后，尚未连续跑完一轮完整日常。实际排队、时长耗尽和副本中途断线恢复仍待验证。
+在 Linux 上，无窗口运行的 Chromium 已完成一次「回忆之蕾」挑战。2027-01-01，Windows 有窗口 Chrome 单次完整运行完成了 6 次侵蚀隧洞、每日实训 500/500 和领奖，并正常退出。长期定时运行的稳定性、实际排队、时长耗尽和副本中途断线恢复仍待验证。
 
 - [实测记录](assets/docs/NeteaseCloud.md#本次验证)包含副本结算、悬浮球防误触和兑换码输入的验证结果。
 - [Docker 部署](assets/docs/NeteaseCloud.md#docker-部署)使用本仓库的 [Compose 文件](docker-compose.netease.yml) 从源码构建。先在桌面完成登录。完整镜像和 macOS 上的网易模式尚未实机验证。

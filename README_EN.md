@@ -75,7 +75,7 @@ Keep the schedules from overlapping. Progress is tracked separately, so enable E
 - Video stalls or disconnects trigger up to two reconnection attempts. Check your remaining Power before retrying an interrupted fight.
 - To renew an expired session, sign in again with the browser visible. **Transfer session** lets you move it between your own devices. **Anyone with the exported file may be able to sign in. Keep it private.**
 
-A headless Linux run cleared one Calyx wave. On Windows, two browser runs covered farming, Daily Training and rewards. A continuous full run after the reward fix, live queues, time expiry, mid-battle recovery, macOS and the full Docker build still need verification. See the [test notes](assets/docs/NeteaseCloud.md#本次验证) and [Docker setup](assets/docs/NeteaseCloud.md#docker-部署) in Chinese.
+A headless Linux run cleared one Calyx wave. On 2027-01-01, one uninterrupted full run in visible Chrome on Windows completed six Cavern of Corrosion clears, Daily Training at 500/500 and reward collection, then exited normally. Long-term scheduled reliability, live queues, time expiry, mid-battle recovery, macOS and the full Docker build still need verification. See the [test notes](assets/docs/NeteaseCloud.md#本次验证) and [Docker setup](assets/docs/NeteaseCloud.md#docker-部署) in Chinese.
 
 ## Update or switch back
 

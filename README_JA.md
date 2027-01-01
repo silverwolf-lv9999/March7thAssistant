@@ -75,7 +75,7 @@ uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-f
 - 映像が止まった場合や切断時には最大 2 回まで再接続を試みます。戦闘が中断した場合は、再実行前に残りの開拓力を確認してください。
 - ログインが切れたらブラウザーを表示して再ログインします。「ログイン状態の移行」で書き出したファイルは **アカウントへのログインに使えます。** ご自身の端末間だけで扱い、公開しないでください。
 
-Linux のヘッドレス Chromium で花萼を 1 回クリアしました。Windows の Chrome では 2 回に分けて開拓力消化、デイリー訓練、報酬受け取りを確認しました。報酬認識の修正後に日課を通しで実行するテスト、実際の順番待ちと時間切れ、戦闘中の再接続、macOS、Docker イメージのビルドは未検証です。[検証記録](assets/docs/NeteaseCloud.md#本次验证)と [Docker の設定](assets/docs/NeteaseCloud.md#docker-部署)は簡体字中国語です。
+Linux のヘッドレス Chromium で花萼を 1 回クリアしました。2027-01-01、Windows の画面表示ありの Chrome で、侵蝕トンネル 6 回、デイリー訓練 500/500、報酬受け取りを 1 回の全体実行で完了し、正常に終了しました。長期の定期実行の安定性、実際の順番待ちと時間切れ、戦闘中の再接続、macOS、Docker イメージのビルドは未検証です。[検証記録](assets/docs/NeteaseCloud.md#本次验证)と [Docker の設定](assets/docs/NeteaseCloud.md#docker-部署)は簡体字中国語です。
 
 ## 更新と切り替え
 
