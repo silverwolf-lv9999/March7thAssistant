@@ -434,6 +434,7 @@ class TestAppArgvAndSubprocessEntrypoints:
             _syncPauseUi=lambda: None,
             parent=lambda: None,
             _linkScheduledRun=lambda proc, args: None,
+            _prepareScheduledRun=lambda proc, args: rc_mod.RunController._prepareScheduledRun(host, proc, args),
             _armTaskTimeout=lambda proc, timeout: None,
             _notifyLaunchFailed=Mock(),
             _onProcessFinished=Mock(),

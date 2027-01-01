@@ -29,7 +29,7 @@ def edit_task_settings(parent, config, task):
         for key in ("control_backend", "cloud_game_enable", "ui_profile", "ui_language", "ui_theme"):
             values[key] = view.get_value(key)
         values.update(auto_set_game_path_enable=False, auto_update=False, after_finish="None")
-        write_yaml(data / "config.yaml", values)
+        write_yaml(paths.select(paths.layout().install, override=data).path(paths.CONFIG), values)
         command = ([paths.gui_executable_path()] if getattr(sys, "frozen", False)
                    else [sys.executable, str(paths.resource_dir() / "app.py")])
         command += ["--data-dir", str(data), "--edit-task-settings", str(output)]
