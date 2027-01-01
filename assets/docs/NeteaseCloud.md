@@ -158,6 +158,8 @@ docker compose -f docker-compose.netease.yml config --quiet
 
 ## Fork 发布与回滚
 
+在本 fork 的 GitHub Actions 选择 **Build & Release App → Run workflow → main**，可构建与上游 Windows 正式完整包相同组件的程序包。在该次运行的 **Artifacts → windows-release** 下载，内含 March7thAssistant_full.zip、March7thAssistant_full.7z、update.7z 和构建信息。完整包包含 GUI、命令行、OCR、触屏资源、集成 Chrome / 驱动以及第三方工具，解压后打开 March7th Launcher.exe；网易账号仍需在自己的设备上准备登录。构建会检查完整压缩包中的浏览器和第三方文件，并用打包后的命令行检查网易任务列表。手动运行只上传 Actions 产物；创建版本标签才进入 Release 发布流程。
+
 保留上游 LICENSE、署名和子模块引用。提交源码、测试和文档即可；账号、登录态、浏览器资料、配置、截图和验证日志均不应入库。Git 和 Docker 的忽略规则已覆盖 `netease_cloud/`、默认导出名 `netease-state*.json` 和原有 `userdata/`；自行改名或改数据目录时仍需检查提交清单。
 
 当前上游更新器仍指向上游发行仓库。使用本 fork 期间可设置 `check_update: false`，避免更新提示引导覆盖；正式发布自己的安装包前，需将 `module/update/version_check.py` 的发行仓库和发布工作流设置为自己的 fork。不要向上游的自动更新渠道发布本 fork 的包。
