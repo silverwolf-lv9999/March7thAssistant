@@ -140,6 +140,65 @@ def test_same_time_conflicts_only_when_weekdays_overlap(schedule_editor, monkeyp
         accepted.assert_called_once()
 
 
+@pytest.mark.parametrize('current,mode', [('netease', 'cloud'), ('cloud', 'netease')])
+def test_plan_run_mode_round_trips_independently_of_gui_settings(schedule_editor, page_config, current, mode):
+    cfg = page_config(f'control_backend: {current}\n')
+    before = deepcopy(cfg.config)
+    editor = schedule_editor(run_mode=mode, weekdays=[1, 3], account='100000000')
+    saved = editor.get_task()
+    assert saved['run_mode'] == mode and saved['weekdays'] == [1, 3]
+    assert 'account' not in saved and editor.account_row.isHidden()
+    assert schedule_editor(**saved).get_task()['run_mode'] == mode
+    assert cfg.config == before
+    editor.run_mode_combo.setCurrentIndex(0)
+    assert 'run_mode' not in editor.get_task()
+
+
+def test_switching_plan_mode_refreshes_tasks_and_workflows(schedule_editor, page_config, monkeypatch):
+    page_config('control_backend: netease\n')
+    editor = schedule_editor(args='main')
+    assert 'currencywars' not in editor._task_keys
+    assert editor.program_type_combo.findData('workflow') < 0
+    editor.run_mode_combo.setCurrentIndex(editor.run_mode_combo.findData('cloud'))
+    assert 'currencywars' in editor._task_keys
+    assert editor.program_type_combo.findData('workflow') >= 0
+    editor.args_combo.setCurrentIndex(editor._task_keys.index('currencywars'))
+    editor.run_mode_combo.setCurrentIndex(editor.run_mode_combo.findData('netease'))
+    # 不静默改成另一任务，保留原选择并清晰阻止保存。
+    assert editor.get_task()['args'] == 'currencywars'
+    warning = Mock(return_value=Mock())
+    monkeypatch.setattr(schedule_dialog, 'MessageBox', warning)
+    editor.accept()
+    warning.assert_called_once()
+    assert editor.result() != QDialog.DialogCode.Accepted
+    editor._set_program_type('workflow')
+    warning.reset_mock()
+    editor.accept()
+    warning.assert_called_once()
+    editor.run_mode_combo.setCurrentIndex(editor.run_mode_combo.findData('cloud'))
+    assert editor._current_program_type() == 'workflow'
+    assert editor.get_task()['run_mode'] == 'cloud'
+
+
+def test_old_and_external_plans_do_not_acquire_run_mode(schedule_editor):
+    editor = schedule_editor()
+    assert 'run_mode' not in editor.get_task()
+    editor.run_mode_combo.setCurrentIndex(editor.run_mode_combo.findData('netease'))
+    editor._set_program_type('external')
+    assert editor.run_mode_row.isHidden() and 'run_mode' not in editor.get_task()
+
+
+@pytest.mark.parametrize('mode', ['removed', False, 0, []])
+def test_invalid_saved_run_mode_must_be_corrected_before_saving(schedule_editor, monkeypatch, mode):
+    editor = schedule_editor(run_mode=mode)
+    assert editor.get_task()['run_mode'] == mode
+    warning = Mock(return_value=Mock())
+    monkeypatch.setattr(schedule_dialog, 'MessageBox', warning)
+    editor.accept()
+    warning.assert_called_once()
+    assert editor.result() != QDialog.DialogCode.Accepted
+
+
 def test_schedule_page_refresh_reuses_rows_without_saving(qtbot, monkeypatch):
     from app.content.run_models import ScheduleModel
     from app.content.run_controller import RunController

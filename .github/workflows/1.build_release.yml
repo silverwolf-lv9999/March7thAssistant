@@ -201,18 +201,17 @@ jobs:
           Copy-Item -Path .\3rdparty\ -Destination .\dist\March7thAssistant\3rdparty\ -Recurse -Force
           Rename-Item -Path .\dist\March7thAssistant -NewName March7thAssistant_full
 
-      - name: Smoke test packaged NetEase CLI
-        env:
-          MARCH7TH_CONTROL_BACKEND: netease
-          MARCH7TH_UI_PROFILE: touch_720
+      - name: Smoke test packaged cloud run modes
         run: |
-          $listing = & .\dist\March7thAssistant_full\m7a.exe --list --json --data-dir "$env:RUNNER_TEMP\m7a-netease-smoke"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $ids = (($listing -join [Environment]::NewLine) | ConvertFrom-Json).id
-          foreach ($required in @('main', 'power', 'daily', 'redemption')) {
-            if ($required -notin $ids) { throw "Packaged NetEase CLI is missing task: $required" }
+          foreach ($mode in @('cloud', 'netease')) {
+            $listing = & .\dist\March7thAssistant_full\m7a.exe --run-mode $mode --list --json --data-dir "$env:RUNNER_TEMP\m7a-cloud-smoke"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $ids = (($listing -join [Environment]::NewLine) | ConvertFrom-Json).id
+            foreach ($required in @('main', 'power', 'daily', 'redemption')) {
+              if ($required -notin $ids) { throw "Packaged $mode CLI is missing task: $required" }
+            }
+            if (($mode -eq 'cloud') -ne ('currencywars' -in $ids)) { throw "Packaged $mode CLI has an incorrect task filter" }
           }
-          if ('currencywars' -in $ids) { throw 'Packaged NetEase CLI has an incorrect task filter' }
 
       # 创建完整的压缩包
       # full.zip 保持 stock deflate（仓库自带 7za）不变；full.7z 用 flzma2 -mx=9（完整包实测最优档位）

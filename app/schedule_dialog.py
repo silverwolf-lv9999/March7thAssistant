@@ -17,7 +17,9 @@ import uuid
 import os
 import json
 from module.config import cfg
+from module.config.platform import InvalidGameConnection
 from module.localization import tr
+from module.scheduled_connection import schedule_run_config
 from app.pages.common import is_evernight, style_primary
 from app.common.schedule import (parse_schedule_time, task_timeout_seconds, task_trigger_mode,
                                  task_weekdays, schedule_weekday_labels, format_task_weekdays)
@@ -139,11 +141,20 @@ class AddEditScheduleDialog(MessageBox):
         # 默认时间设置为 04:00
         self.time_picker.setTime(QTime(4, 0))
 
+        self.run_mode_combo = ComboBox(self)
+        self.run_mode_combo.addItem(tr('沿用当前设置'), userData='')
+        self.run_mode_combo.addItem(tr('云·星穹铁道'), userData='cloud')
+        self.run_mode_combo.addItem(tr('网易云游戏'), userData='netease')
+        mode = self.task.get('run_mode')
+        if mode not in (None, '') and self.run_mode_combo.findData(mode) < 0:
+            self.run_mode_combo.addItem(tr('无效的计划运行方式：{value}').format(value=mode), userData=mode)
+        self.run_mode_combo.setCurrentIndex(max(0, self.run_mode_combo.findData('' if mode is None else mode)))
+
         # 程序类型（本体、流程编排或外部程序）
         self.program_type_combo = ComboBox(self)
         # 程序类型：本体、流程编排、外部程序，以及来自配置的特殊程序
         self.program_type_combo.addItem(tr('本体'), userData='self')
-        connection = display_connection(cfg)
+        connection = self._schedule_connection()
         if task_is_supported('workflow', connection):
             self.program_type_combo.addItem(tr('流程编排'), userData='workflow')
         elif str((task or {}).get('program', '')).strip().lower() == 'workflow':
@@ -243,7 +254,7 @@ class AddEditScheduleDialog(MessageBox):
         # 组合表单并添加到 textLayout（标签与控件左右排列）
         form = QVBoxLayout()
         # 各语言共用同一列，给当前语言最长的表单标签留出宽度。
-        labels = (tr("任务名称："), tr("执行星期："), tr("程序路径："), tr("选择任务："), tr("选择流程："),
+        labels = (tr("任务名称："), tr("执行星期："), tr("程序路径："), tr("运行方式："), tr("选择任务："), tr("选择流程："),
                   tr("启动参数："), tr("账号："), tr("超时强制停止："), tr("完成后终止进程："), tr("完成后推送通知："))
         metrics = self.enable_check.fontMetrics()
         label_width = max(116, *(metrics.horizontalAdvance(text) + 4 for text in labels))
@@ -296,6 +307,16 @@ class AddEditScheduleDialog(MessageBox):
         row.addWidget(label)
         row.addLayout(prog_layout)
         form.addLayout(row)
+
+        self.run_mode_row = QWidget(self)
+        mode_layout = QHBoxLayout(self.run_mode_row)
+        mode_layout.setContentsMargins(0, 0, 0, 0)
+        label = BodyLabel(tr('运行方式：'), self.run_mode_row)
+        label.setFixedWidth(label_width)
+        mode_layout.addWidget(label)
+        mode_layout.addWidget(self.run_mode_combo, 1)
+        self.run_mode_row.setToolTip(tr('只对这条计划生效。请先分别准备官方云和网易云登录；任务配置和完成记录共用。'))
+        form.addWidget(self.run_mode_row)
 
         # 启动参数 / 任务行（使用可变 label，随程序类型切换）
         row = QHBoxLayout()
@@ -376,6 +397,7 @@ class AddEditScheduleDialog(MessageBox):
             self._on_trigger_mode_changed()
 
         self.timeout_spin.valueChanged.connect(self._on_timeout_changed)
+        self.run_mode_combo.currentIndexChanged.connect(self._on_run_mode_changed)
 
         # 当程序类型改变时切换参数输入模式
         # 已在构造中连接：self.program_type_combo.currentTextChanged -> _on_program_type_changed
@@ -402,6 +424,11 @@ class AddEditScheduleDialog(MessageBox):
                 return
 
         program_type = self._current_program_type()
+        if program_type in ('self', 'workflow') and self.run_mode_combo.currentData() not in (None, ''):
+            from app.common.schedule import task_launch_block_reason
+            if reason := task_launch_block_reason(self.get_task(), cfg):
+                self._show_input_warning(reason)
+                return
         if program_type == 'workflow':
             if self.workflow_combo.currentText().strip() not in self.workflow_names:
                 self._show_input_warning(tr('请选择要运行的流程编排'))
@@ -425,6 +452,34 @@ class AddEditScheduleDialog(MessageBox):
 
     def _current_program_type(self):
         return self.program_type_combo.itemData(self.program_type_combo.currentIndex())
+
+    def _schedule_connection(self):
+        try:
+            return display_connection(schedule_run_config(cfg, {
+                'program': 'self', 'run_mode': self.run_mode_combo.currentData()}))
+        except InvalidGameConnection:
+            return display_connection(cfg)
+
+    def _on_run_mode_changed(self, _index=None):
+        selected = self._task_keys[self.args_combo.currentIndex()] if self.args_combo.currentIndex() >= 0 else 'main'
+        connection = self._schedule_connection()
+        items = list(supported_tasks(connection).items())
+        self._task_keys = [key for key, _ in items]
+        self._task_labels = [tr(label) for _, label in items]
+        if selected not in self._task_keys:
+            self._task_keys.append(selected)
+            self._task_labels.append(f"{tr(TASK_NAMES.get(selected, selected))}（{tr(UNSUPPORTED_TASK)}）")
+        self.args_combo.clear()
+        self.args_combo.addItems(self._task_labels)
+        self.args_combo.setCurrentIndex(self._task_keys.index(selected))
+        workflow_index = self.program_type_combo.findData('workflow')
+        supported = task_is_supported('workflow', connection)
+        if workflow_index < 0 and supported:
+            self.program_type_combo.insertItem(1, tr('流程编排'), userData='workflow')
+        elif workflow_index >= 0:
+            label = tr('流程编排') if supported else f"{tr('流程编排')}（{tr(UNSUPPORTED_TASK)}）"
+            self.program_type_combo.setItemText(workflow_index, label)
+        self._on_program_type_changed(self.program_type_combo.currentText())
 
     def _set_program_type(self, program_key):
         for index in range(self.program_type_combo.count()):
@@ -482,7 +537,8 @@ class AddEditScheduleDialog(MessageBox):
     def _on_program_type_changed(self, text):
         """根据程序类型调整界面：本体 -> 显示任务下拉；外部程序 -> 显示路径与参数输入，并修改标签文本"""
         program_type = self._current_program_type()
-        self.account_row.setVisible(self._show_accounts and program_type == 'self')
+        self.account_row.setVisible(self._show_accounts and program_type == 'self' and self.run_mode_combo.currentData() in (None, ''))
+        self.run_mode_row.setVisible(program_type in ('self', 'workflow'))
         if program_type == 'self':
             self.program_path_edit.setVisible(False)
             self.prog_btn.setVisible(False)
@@ -703,7 +759,14 @@ class AddEditScheduleDialog(MessageBox):
             task['program'] = self.program_path_edit.text().strip() or ''
             task['args'] = self.args_edit.text().strip()
 
-        if program_type == "self" and self._show_accounts:
+        mode = self.run_mode_combo.currentData()
+        if program_type in ('self', 'workflow') and mode not in (None, ''):
+            task['run_mode'] = mode
+            task.pop('account', None)
+        else:
+            task.pop('run_mode', None)
+
+        if program_type == "self" and self._show_accounts and mode in (None, ''):
             task["account"] = self.account_combo.currentData()
         elif program_type != "self":
             task.pop("account", None)

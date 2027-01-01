@@ -55,6 +55,11 @@ class TestRunId:
 
 
 class TestRunSession:
+    def test_record_keeps_provider_for_history_retry(self, workdir):
+        session = _begin(run_mode='netease')
+        session.finish(runs.EXIT_FAILED)
+        assert runs.load_run(session.run_id)['run_mode'] == 'netease'
+
     def test_desktop_twin_filters_live_after_finish_overrides(self, workdir, monkeypatch):
         session = _begin(invoker=runs.INVOKER_DESKTOP_TWIN)
         monkeypatch.setenv("MARCH7TH_DESKTOP_TWIN", "1")

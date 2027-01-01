@@ -27,6 +27,7 @@ from module.config import cfg
 from module.game import get_game_controller
 from module.localization import tr
 from module.logger import log
+from module.scheduled_connection import schedule_run_config, schedule_run_environment, schedule_run_mode
 from module.notification import notif
 from utils import paths, runs
 from utils.admin import is_user_admin
@@ -586,6 +587,8 @@ class RunController(QObject):
 
     def _account_for(self, command):
         from module.accounts.runtime import IGNORED, ROTATABLE
+        if isinstance(command, dict) and command.get('run_mode'):
+            return None
         model = getattr(self.parent(), "accountModel", None)
         if model and model.binding_blocked():
             return None
@@ -609,6 +612,8 @@ class RunController(QObject):
             if not model.refresh(require_sync=True):
                 return tr("读取最新账号配置失败，已暂停账号相关编辑和任务启动，请稍后重试")
         uid = task.get("account") if isinstance(task, dict) else None
+        if isinstance(task, dict) and task.get('run_mode') and uid and uid != 'all':
+            return tr("指定的账号不可用，本次任务已跳过")
         if not uid or uid == "all" or task.get("program", "self") not in ("self", "workflow"):
             return ""
         if not model or not model.active() or not any(a.uid == uid for a in model.accounts()):
@@ -629,6 +634,8 @@ class RunController(QObject):
             arguments.append("--startup-task")
         if self._account_arg:
             arguments.extend(["--account", self._account_arg])
+        if mode := schedule_run_mode(getattr(self, '_run_connection_task', None)):
+            arguments.extend(['--run-mode', mode])
         if self._pending_task_meta and self._pending_task_meta.get('_scheduled'):
             arguments.append('--scheduled')
         if (sys.platform != 'win32' or is_user_admin()):
@@ -891,6 +898,7 @@ class RunController(QObject):
             self.launchNotice.emit(NoticeLevel.WARNING, reason)
             return
         self._account_arg = self._account_for(command_or_task)
+        self._run_connection_task = command_or_task if isinstance(command_or_task, dict) else None
         self._startup_trigger = isinstance(command_or_task, dict) and command_or_task.get("trigger") == "startup"
         # 如果有正在运行的任务，先停止
         if self.process and self.process.state() == QProcess.Running:
@@ -961,6 +969,9 @@ class RunController(QObject):
             env.insert("PYTHONUNBUFFERED", "1")
             # 与 _startTask 分支保持一致写 "true"（is_gui_started() 宽容接受 "true"/"1"）
             env.insert("MARCH7TH_GUI_STARTED", "true")
+            if workflow_launch:
+                for key, value in schedule_run_environment(task).items():
+                    env.insert(key, value)
             # 支持暂停的目标（workflow）：注入暂停控制文件路径并清理陈旧状态
             if self._pause_supported:
                 self._injectPauseControlEnv(env)
@@ -1100,7 +1111,9 @@ class RunController(QObject):
     def _startTask(self, task, timeout=0, *, retry_step=None, page_task=None):
         self.current_task = task
         from module.overview.run_data import preview_steps, task_name
-        self._preview = (retry_step or page_task,) if retry_step or page_task else preview_steps(task, cfg)
+        connection_task = getattr(self, '_run_connection_task', None)
+        self._preview = ((retry_step or page_task,) if retry_step or page_task else
+                         preview_steps(task, schedule_run_config(cfg, connection_task)))
         self._single_page, self._retry_step = page_task, retry_step
         command = str(task)
         # 内置任务按白名单启用暂停（workflow 与外部任务的判定见 _resolvePauseSupport）
@@ -1129,6 +1142,8 @@ class RunController(QObject):
         env = QProcessEnvironment.systemEnvironment()
         env.insert("PYTHONUNBUFFERED", "1")
         env.insert("MARCH7TH_GUI_STARTED", "true")  # 标记为图形界面启动
+        for key, value in schedule_run_environment(connection_task).items():
+            env.insert(key, value)
         # 内置任务：注入暂停控制文件路径并清理陈旧状态，使 CLI 侧支持暂停/继续
         if self._pause_supported:
             self._injectPauseControlEnv(env)

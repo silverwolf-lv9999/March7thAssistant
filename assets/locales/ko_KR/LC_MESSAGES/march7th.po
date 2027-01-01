@@ -15466,3 +15466,23 @@ msgstr "넷이즈 일반 구역의 안드로이드 버전에서 개척력 소모
 #: module/game/netease_cloud.py:199
 msgid "当前页面不是网易云游戏，已停止导入登录态，请检查浏览器页面"
 msgstr "넷이즈 클라우드 게임 페이지가 아니어서 로그인 상태 가져오기를 중단했습니다. 브라우저 페이지를 확인하세요."
+
+#: app/schedule_dialog.py:145
+msgid "沿用当前设置"
+msgstr "현재 설정 사용"
+
+#: app/schedule_dialog.py:150
+msgid "无效的计划运行方式：{value}"
+msgstr "잘못된 일정 실행 방식: {value}"
+
+#: app/schedule_dialog.py:257
+msgid "运行方式："
+msgstr "실행 방식:"
+
+#: app/schedule_dialog.py:318
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；任务配置和完成记录共用。"
+msgstr "이 일정에만 적용됩니다. 공식 클라우드와 넷이즈에 먼저 각각 로그인하세요. 작업 설정과 완료 기록은 공유합니다."
+
+#: module/scheduled_connection.py:17
+msgid "桌面分身内的计划只能沿用本地客户端"
+msgstr "데스크톱 분신의 일정은 로컬 클라이언트만 사용할 수 있습니다"

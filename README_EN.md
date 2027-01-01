@@ -50,23 +50,20 @@ Once the test succeeds, select your daily tasks and use **Start full run**. For 
 
 ## Weekly schedule
 
-Each data directory stores one run mode. To play the same character on two services, set up two schedules.
+Use one GUI and one data directory, with a separate run mode for each schedule. For example:
 
-**Monday on Cloud StarRail.** Exit the assistant, then open it with a separate directory.
+| Days | Time | Task | Schedule run mode |
+| --- | --- | --- | --- |
+| Monday | 04:10 | Full Run | Cloud StarRail |
+| Tuesday–Sunday | 04:10 | Full Run | NetEase Cloud Gaming |
 
-```sh
-uv run python app.py --data-dir ../m7a-official
-```
+1. Prepare both services under **Settings → Run mode**, confirm the same character is signed in, and configure daily and weekly tasks.
+2. Add the two schedules under **Run → Schedule**, choosing the days, time, task and **Run mode** for each. You can also give each day its own time and task.
+3. Check the mode and next run time in the schedule list. Keep the app running, optionally in the system tray. A visible browser needs a logged-in Windows desktop.
 
-Choose Cloud StarRail, sign in to the same character and enable the weekly tasks you want. Add a Monday-only **Full Run** under **Run → Schedule**. Keep the app running in the system tray.
+The schedule's mode applies only to that run; it does not change the GUI's current settings. **Use current settings** preserves the behavior of existing schedules. The services keep separate browser sessions and share task settings, weekly completion and redemption records. NetEase runs supported touch tasks; assign Currency Wars, Divergent Universe and other desktop weekly tasks to Cloud StarRail. Retrying from run history preserves the scheduled provider.
 
-**Tuesday through Sunday on NetEase.** Use your operating system’s scheduler to run the following command from the source directory on those six days.
-
-```sh
-uv run python main.py main --data-dir ../m7a-netease --non-interactive --after-finish None --scheduled
-```
-
-Keep the schedules from overlapping. Progress is tracked separately, so enable Echo of War and automatic code redemption in only one directory.
+For an operating-system scheduler, use `python main.py main --run-mode cloud` or `--run-mode netease` with the same `--data-dir`. Explicit cloud modes use the account already signed in through the browser, do not rotate local accounts and cannot be combined with `--account`.
 
 ## Limits and troubleshooting
 
@@ -88,6 +85,6 @@ uv sync --locked
 uv run python -m tools.i18n compile
 ```
 
-To switch back, disable the NetEase schedule, wait for the active run to finish and choose **Cloud StarRail** under **Settings → Run mode**, or open your existing Cloud StarRail data directory.
+To use only Cloud StarRail again, disable or edit every schedule that explicitly selects NetEase, wait for the active run to finish and choose **Cloud StarRail** under **Settings → Run mode**. Changing the default mode does not override a schedule's explicit choice.
 
 Thanks to [moesnow and the upstream contributors](https://github.com/moesnow/March7thAssistant/graphs/contributors) for the app, recognition assets and automation tasks. This fork uses the [GNU GPL v3](LICENSE). See [PR #1770](https://github.com/moesnow/March7thAssistant/pull/1770) for the upstream NetEase proposal.

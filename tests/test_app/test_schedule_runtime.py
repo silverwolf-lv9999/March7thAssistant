@@ -89,6 +89,30 @@ def scheduled_task(task_id='root', **overrides):
     return task
 
 
+def test_weekly_cloud_plans_trigger_their_own_provider(schedule_runtime, schedule_clock):
+    monday = scheduled_task('monday', run_mode='cloud', weekdays=[1])
+    others = scheduled_task('others', run_mode='netease', weekdays=[2, 3, 4, 5, 6, 7])
+    schedule_runtime.settings['scheduled_tasks'] = [monday, others]
+    for day, mode in [('2026-10-19', 'cloud'), ('2026-10-20', 'netease')]:
+        schedule_runtime.process = None
+        schedule_clock.now = QDateTime.fromString(f'{day}T04:00:10', 'yyyy-MM-ddTHH:mm:ss')
+        schedule_runtime._checkScheduledTime()
+        assert schedule_runtime.startTask.call_args.args[0]['run_mode'] == mode
+    assert schedule_runtime.startTask.call_count == 2
+    assert schedule_runtime.settings['scheduled_tasks'] == [monday, others]
+
+
+def test_chain_preserves_each_plans_provider_and_legacy_default(schedule_runtime):
+    tasks = [scheduled_task(run_mode='cloud'),
+             scheduled_task('child', trigger_mode='chain', run_mode='netease'),
+             scheduled_task('legacy', trigger_mode='chain')]
+    assert schedule_runtime.runScheduledTask(tasks[0], tasks=tasks)
+    schedule_runtime._onProcessFinished(0, QProcess.NormalExit)
+    assert schedule_runtime.startTask.call_args.args[0]['run_mode'] == 'netease'
+    schedule_runtime._onProcessFinished(0, QProcess.NormalExit)
+    assert 'run_mode' not in schedule_runtime.startTask.call_args.args[0]
+
+
 def test_chain_uses_enabled_contiguous_children(schedule_runtime):
     root = scheduled_task()
     tasks = [root, scheduled_task('disabled', trigger_mode='chain', enabled=False),

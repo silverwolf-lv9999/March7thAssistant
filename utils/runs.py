@@ -679,7 +679,7 @@ class RunSession:
 
     @classmethod
     def begin(cls, *, run_id=None, task=None, workflow=None, workflow_step_path=None,
-              argv=None, invoker="cli", version=None, capture=True, retry_step=None, trigger=None):
+              argv=None, invoker="cli", version=None, capture=True, retry_step=None, trigger=None, run_mode=None):
         """开始一次运行：分配编号、捕获输出、准备控制文件并写入初始记录。"""
         if not is_valid_run_id(run_id):
             run_id = new_run_id()
@@ -733,6 +733,8 @@ class RunSession:
         }
         if trigger:
             record["trigger"] = trigger
+        if run_mode:
+            record["run_mode"] = run_mode
         if retry_step:
             record["retry_step"] = retry_step
         record["phase"] = "prepare"

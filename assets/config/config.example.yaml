@@ -537,6 +537,9 @@ scheduled_run_time: "04:00" # 旧配置：单一定时运行时间（仅用于�
 # - weekdays: 执行星期，1 表示周一，7 表示周日；省略时默认每天，例如 [1, 3, 5]
 # - program: 程序路径，填写 'self' 表示启动程序自身（即 March7th Assistant）
 # - args: 启动参数（可选），当 program 为 'self' 时填写任务ID（如 main/daily）
+# - run_mode: 仅内置任务/流程生效，可选 cloud（官方云）或 netease（网易）；省略或空值沿用当前设置。
+#   只影响本次运行，不改默认后端；两种云共用本目录的任务配置和完成记录，登录态分别保存。
+#   显式云方式使用浏览器已登录账号，不与本地多账号轮换 account 同用。
 # - timeout: 超时（秒），0 表示不启用
 # - notify: 是否在任务完成后推送通知（布尔值，true/false）
 # - post_action: 完成后操作（None/Shutdown/Sleep/Hibernate/Restart/Logoff/TurnOffDisplay/RunScript）
@@ -551,14 +554,26 @@ scheduled_chain_continue_on_failure: true
 scheduled_tasks: [] # 示例：
 # scheduled_tasks:
 #   - id: "0001-..."
-#     name: "每日实训"
-#     time: "07:30"
+#     name: "周一官方云周常和日常"
+#     time: "04:10"
+#     weekdays: [1]
 #     program: "self"
-#     args: "daily"
+#     args: "main"
+#     run_mode: "cloud"
 #     timeout: 3600
 #     notify: false
 #     post_action: "None"
 #     kill_processes: ["StarRail.exe"]
+#     enabled: true
+#   - id: "0002-..."
+#     name: "周二到周日网易日常"
+#     time: "04:10"
+#     weekdays: [2, 3, 4, 5, 6, 7]
+#     program: "self"
+#     args: "main"
+#     run_mode: "netease"
+#     timeout: 3600
+#     post_action: "None"
 #     enabled: true
 
 use_background_screenshot: true # 是否优先使用后台截图

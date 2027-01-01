@@ -192,6 +192,8 @@ def parse_args():
     # 内部参数：由免 UAC 计划任务启动时最小化自身窗口（计划任务无法指定窗口状态）
     agent.add_argument('--minimize-console', action='store_true', help=argparse.SUPPRESS)
 
+    optional.add_argument('--run-mode', choices=('cloud', 'netease'),
+                          help='仅本次运行选择官方云或网易云，不修改配置；不能与 --account 同用')
     optional.add_argument("--data-dir", help="指定数据文件夹（直接使用，不迁移）")
     optional.add_argument("--data-session", help=argparse.SUPPRESS)
     from module.overview.plan import PAGE_RETRY_STEPS, STEPS, STEP_NAMES
@@ -212,6 +214,15 @@ def parse_args():
         parser.error("--retry-step 必须是当前任务支持重试的步骤")
     if args.retry_step and (args.task != "routine" or args.workflow_name):
         parser.error("--retry-step 只能与 routine 一起使用")
+    if args.run_mode:
+        if args.account is not None:
+            parser.error("--run-mode 不能与 --account 同用，云游戏使用各自浏览器中已登录的账号")
+        if os.environ.get("MARCH7TH_DESKTOP_TWIN"):
+            parser.error("桌面分身内的计划只能沿用本地客户端")
+        # 在加载 cfg 之前覆盖；参数随 UAC / 免 UAC 转交保留，不改写默认配置。
+        os.environ.update(MARCH7TH_CONTROL_BACKEND=args.run_mode,
+                          MARCH7TH_CLOUD_GAME_ENABLE="true" if args.run_mode == "cloud" else "false",
+                          MARCH7TH_UI_PROFILE="touch_720" if args.run_mode == "netease" else "pc_1080")
     from utils import paths
     from utils.data_migration import initialize
     initialize(override=args.data_dir, session=args.data_session)
@@ -412,6 +423,7 @@ run_session = RunSession.begin(
     argv=sys.argv[1:],
     invoker=_run_invoker(),
     retry_step=args.retry_step,
+    run_mode=args.run_mode,
     trigger=('startup' if args.startup_task else 'scheduled' if args.scheduled else 'manual' if is_gui_started()
              else 'ai' if os.getenv('M7A_RUN_TRIGGER') == 'ai' else None),
     version=read_version(),

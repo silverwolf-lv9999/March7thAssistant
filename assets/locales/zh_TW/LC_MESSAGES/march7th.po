@@ -15269,3 +15269,23 @@ msgstr "透過網易雲遊戲普通區執行Android 版，支援清體力、每�
 #: module/game/netease_cloud.py:199
 msgid "当前页面不是网易云游戏，已停止导入登录态，请检查浏览器页面"
 msgstr "目前頁面並非網易雲遊戲，已停止匯入登入狀態，請檢查瀏覽器頁面"
+
+#: app/schedule_dialog.py:145
+msgid "沿用当前设置"
+msgstr "沿用目前設定"
+
+#: app/schedule_dialog.py:150
+msgid "无效的计划运行方式：{value}"
+msgstr "無效的計畫執行方式：{value}"
+
+#: app/schedule_dialog.py:257
+msgid "运行方式："
+msgstr "執行方式："
+
+#: app/schedule_dialog.py:318
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；任务配置和完成记录共用。"
+msgstr "只對這個計畫生效。請先分別準備官方雲和網易雲登入；任務設定和完成紀錄共用。"
+
+#: module/scheduled_connection.py:17
+msgid "桌面分身内的计划只能沿用本地客户端"
+msgstr "桌面分身內的計畫只能沿用本機客戶端"

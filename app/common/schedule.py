@@ -70,6 +70,8 @@ def scheduled_task_payload(task) -> dict:
     }
     if str(payload['program']).strip().lower() == 'self':
         payload['account'] = task.get('account') or 'all'
+    if str(payload['program']).strip().lower() in ('self', 'workflow') and task.get('run_mode') not in (None, ''):
+        payload['run_mode'] = deepcopy(task['run_mode'])
     if str(payload['program']).strip().lower() == 'workflow':
         payload['workflow_name'] = task.get('workflow_name', '')
         if task.get('workflow_step_path') not in (None, ''):
@@ -82,6 +84,7 @@ def task_launch_block_reason(command_or_task, config, *, check_saved_config=Fals
     from module.config.platform import InvalidGameConnection, get_control_backend, get_ui_profile, read_game_connection_config
     from module.localization import tr
     from utils.tasks import TASK_NAMES, UNSUPPORTED_TASK, task_is_supported
+    from module.scheduled_connection import schedule_run_config
 
     if isinstance(command_or_task, dict):
         program = str(command_or_task.get('program', '')).strip().lower()
@@ -101,6 +104,7 @@ def task_launch_block_reason(command_or_task, config, *, check_saved_config=Fals
     try:
         if check_saved_config:
             config = read_game_connection_config(config)
+        config = schedule_run_config(config, command_or_task)
         get_control_backend(config)
         get_ui_profile(config)
         if task_is_supported(task_id, config):

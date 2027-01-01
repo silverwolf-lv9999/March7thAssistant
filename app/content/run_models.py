@@ -10,9 +10,11 @@ from PySide6.QtGui import QDesktopServices
 
 from app.common.schedule import format_task_weekdays, task_launch_block_reason, task_timeout_seconds
 from module.config import cfg
+from module.config.platform import InvalidGameConnection
 from module.localization import get_current_language, tr
 from module.overview.labels import post_action_label
 from module.overview.schedule import next_occurrence, next_schedule, schedule_time, task_trigger_mode, task_weekdays
+from module.scheduled_connection import schedule_run_config, schedule_run_mode
 from utils import runs
 from utils.tasks import TASK_NAMES
 from module.overview.run_data import Item, Outcome, Ref, Slot, history_entry
@@ -186,6 +188,11 @@ class RunHistory(QObject):
                         account != "all" and not any(a.uid == account for a in model.accounts())):
             return None
         task = record.get("task")
+        connection_task = {"program": "self", "run_mode": record.get("run_mode")}
+        try:
+            connection = schedule_run_config(cfg, connection_task)
+        except InvalidGameConnection:
+            return None
         if record.get("workflow"):
             from module.workflow import get_workflow_by_name, build_workflow_task
             name = record["workflow"]
@@ -193,7 +200,7 @@ class RunHistory(QObject):
                 return None
             command = build_workflow_task(name, record.get("workflow_step_path"))
         elif task in TASK_NAMES:
-            if task_launch_block_reason(task, cfg):
+            if task_launch_block_reason(task, connection):
                 return None
             from module.config.platform import get_ui_profile
             from module.task_catalog import BY_ID, PAGE_ACTIONS
@@ -201,13 +208,13 @@ class RunHistory(QObject):
             command = {"program": "self", "args": task}
             page, step = entry.page_task, entry.retry_step
             if page:
-                touch = get_ui_profile(cfg).name == "touch_720"
+                touch = get_ui_profile(connection).name == "touch_720"
                 if page not in (*PAGE_ACTIONS, "daily") or (touch and not BY_ID[page].touch):
                     return None
                 command["page_task"] = page
             if step:
                 allowed = PAGE_RETRY_STEPS.get(page, ()) if page else STEPS
-                if step not in allowed or not retry_step_supported(step, cfg):
+                if step not in allowed or not retry_step_supported(step, connection):
                     return None
                 command.update(args="routine", retry_step=step)
         elif task == "external" and record.get("schedule_id"):
@@ -218,6 +225,8 @@ class RunHistory(QObject):
             command = scheduled_task_payload(schedule)
         else:
             return None
+        if record.get("run_mode"):
+            command["run_mode"] = record["run_mode"]
         command["account"] = account
         return None if task_launch_block_reason(command, cfg) else command
 
@@ -285,7 +294,11 @@ class ScheduleModel(QObject):
             task_id = task.get("args") or "main"
             uid = task.get("account") or "all"
             account_text = problem = ""
-            if builtin:
+            try:
+                mode = schedule_run_mode(task)
+            except ValueError as error:
+                mode, problem = None, str(error)
+            if builtin and not task.get('run_mode'):
                 if uid != "all":
                     info = next((a for a in model.accounts() if a.uid == uid), None) if model else None
                     account_text = info.name if info and model.active() else ""
@@ -295,6 +308,8 @@ class ScheduleModel(QObject):
                     account_text = tr("全部账号轮流")
             action = task.get("post_action") or "None"
             parts = [tr("上一项完成后") if chained else format_task_weekdays(task)]
+            if mode:
+                parts.append(tr('云·星穹铁道') if mode == 'cloud' else tr('网易云游戏'))
             if builtin:
                 parts.append(tr(TASK_NAMES.get(task_id, task_id)))
             elif task.get("program") == "workflow":

@@ -433,6 +433,26 @@ class TestReadOnlyCommands:
         tasks = json.loads(result.stdout)
         assert {"id": "daily"}.items() <= next(t for t in tasks if t["id"] == "daily").items()
 
+    @pytest.mark.parametrize('mode,desktop_tasks', [('cloud', True), ('netease', False)])
+    def test_explicit_run_mode_uses_its_task_catalog_without_writing_defaults(self, tmp_path, mode, desktop_tasks):
+        data = tmp_path / 'explicit-data'
+        data.mkdir()
+        config = data / 'config.yaml'
+        content = 'control_backend: local\nui_profile: pc_1080\n'
+        config.write_text(content, encoding='utf-8')
+        result = _run_main('--run-mode', mode, '--data-dir', str(data), '--list', '--json')
+        assert result.returncode == 0, result.stderr.decode('utf-8', 'replace')
+        tasks = {task['id'] for task in json.loads(result.stdout)}
+        assert {'daily', 'power'} <= tasks
+        assert ('currencywars' in tasks) == desktop_tasks
+        assert config.read_text(encoding='utf-8') == content
+
+    @pytest.mark.parametrize('extra', [['--account', 'all'], ['--account', '100000000'], ['--run-mode', 'local']])
+    def test_run_mode_rejects_incompatible_arguments_without_starting_worker(self, extra):
+        result = _run_main('--run-mode', 'netease', *extra, '--list', '--json')
+        assert result.returncode == 2
+        assert not result.stdout
+
     @pytest.mark.parametrize("lang", ["zh_CN", "zh_TW", "en_US", "ja_JP", "ko_KR"])
     def test_list_json_with_explicit_language_and_missing_translation(self, lang, compiled_locales):
         # 在独立进程中指定语言，并强制增加一个缺译任务，覆盖目录完整后的缺译路径。

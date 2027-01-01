@@ -15433,3 +15433,23 @@ msgstr "NetEase通常エリアのAndroid版で、開拓力消化、デイリー�
 #: module/game/netease_cloud.py:199
 msgid "当前页面不是网易云游戏，已停止导入登录态，请检查浏览器页面"
 msgstr "NetEaseクラウドゲームのページではないため、ログイン状態のインポートを中止しました。ブラウザーの表示を確認してください"
+
+#: app/schedule_dialog.py:145
+msgid "沿用当前设置"
+msgstr "現在の設定を使用"
+
+#: app/schedule_dialog.py:150
+msgid "无效的计划运行方式：{value}"
+msgstr "無効なスケジュール実行方法：{value}"
+
+#: app/schedule_dialog.py:257
+msgid "运行方式："
+msgstr "実行方法："
+
+#: app/schedule_dialog.py:318
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；任务配置和完成记录共用。"
+msgstr "このスケジュールだけに適用します。先に公式クラウドと NetEase の両方にログインしてください。タスク設定と完了記録は共有します。"
+
+#: module/scheduled_connection.py:17
+msgid "桌面分身内的计划只能沿用本地客户端"
+msgstr "デスクトップ分身内のスケジュールはローカルクライアントのみ使用できます"

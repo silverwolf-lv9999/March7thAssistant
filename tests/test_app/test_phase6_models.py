@@ -86,6 +86,88 @@ def save(rid, **fields):
     return record
 
 
+@pytest.mark.parametrize('mode,task_id', [('cloud', 'currencywars'), ('netease', 'power')])
+def test_scheduled_launch_passes_provider_to_worker_without_changing_defaults(host, monkeypatch, mode, task_id):
+    from app.content import run_controller as module
+    from module.config import cfg
+    c = host.runController
+    before = Path(cfg.config_path).read_bytes()
+    launch = Mock()
+    monkeypatch.setattr(module.QProcess, 'start', launch)
+    monkeypatch.setattr(c, '_injectPauseControlEnv', Mock())
+    monkeypatch.setattr(c, '_armTaskTimeout', Mock())
+    payload = c._buildScheduledTaskPayload({'program': 'self', 'args': task_id, 'run_mode': mode})
+    assert c._account_for(payload) is None
+    c.startTask(payload)
+    arguments = launch.call_args.args[-1]
+    assert arguments[arguments.index('--run-mode') + 1] == mode
+    assert '--account' not in arguments
+    env = c.process.processEnvironment()
+    assert env.value('MARCH7TH_CONTROL_BACKEND') == mode
+    assert env.value('MARCH7TH_UI_PROFILE') == ('touch_720' if mode == 'netease' else 'pc_1080')
+    assert Path(cfg.config_path).read_bytes() == before
+    # 下一次沿用当前方式的任务不能残留上一项的覆写。
+    launch.reset_mock()
+    c.startTask('daily')
+    assert '--run-mode' not in launch.call_args.args[-1]
+    assert c.process.processEnvironment().value('MARCH7TH_CONTROL_BACKEND') == os.getenv('MARCH7TH_CONTROL_BACKEND', '')
+
+
+def test_official_workflow_passes_its_mode_to_worker(host, monkeypatch):
+    from app.content import run_controller as module
+    from module.config import cfg
+    cfg.set_value('control_backend', 'netease')
+    launch = Mock()
+    monkeypatch.setattr(module.QProcess, 'start', launch)
+    monkeypatch.setattr(host.runController, '_injectPauseControlEnv', Mock())
+    monkeypatch.setattr(host.runController, '_armTaskTimeout', Mock())
+    host.runController.startTask({'program': 'workflow', 'workflow_name': 'example', 'run_mode': 'cloud'})
+    arguments = launch.call_args.args[-1]
+    assert arguments[arguments.index('--run-mode') + 1] == 'cloud'
+    assert arguments[arguments.index('--workflow-name') + 1] == 'example'
+    assert host.runController.process.processEnvironment().value('MARCH7TH_CONTROL_BACKEND') == 'cloud'
+
+
+@pytest.mark.parametrize('current,mode,task_id', [
+    ('netease', 'cloud', 'currencywars'), ('cloud', 'netease', 'power'),
+])
+def test_history_retry_uses_recorded_provider(host, current, mode, task_id):
+    from module.config import cfg
+    cfg.set_value('control_backend', current)
+    rid = runs.new_run_id()
+    save(rid, task=task_id, run_mode=mode, account=None, status='failed')
+    host.runHistory.refresh()
+    assert host.runHistory.retry(host.runHistory.entry(rid))
+    command = host._onStartTask.call_args.args[0]
+    assert command['run_mode'] == mode and command['args'] == task_id
+    assert cfg.get_value('control_backend') == current
+
+
+@pytest.mark.parametrize('mode,task_id', [('netease', 'currencywars'), ('removed', 'power')])
+def test_history_cannot_retry_an_invalid_provider_task_combination(host, mode, task_id):
+    rid = runs.new_run_id()
+    save(rid, task=task_id, run_mode=mode, status='failed')
+    host.runHistory.refresh()
+    assert not host.runHistory.retry(host.runHistory.entry(rid))
+    host._onStartTask.assert_not_called()
+
+
+def test_schedule_rows_show_the_selected_provider(host):
+    from module.config import cfg
+    cfg.set_value('scheduled_tasks', [
+        {'id': 'mon', 'program': 'self', 'args': 'main', 'weekdays': [1], 'run_mode': 'cloud'},
+        {'id': 'rest', 'program': 'self', 'args': 'main', 'weekdays': [2, 3, 4, 5, 6, 7], 'run_mode': 'netease'},
+    ])
+    monday, others = host.scheduleModel.items()
+    assert '云·星穹铁道' in monday.detail and '网易云游戏' in others.detail
+    assert not monday.account_text and not others.account_text
+
+
+def test_explicit_cloud_plan_cannot_select_a_local_uid(host):
+    problem = host.runController._launch_problem({'program': 'self', 'args': 'power', 'run_mode': 'netease', 'account': A})
+    assert problem
+
+
 def test_login_network_warning_follows_only_the_active_account(host):
     from app.run_interface import RunInterface
     from qfluentwidgets import InfoBarIcon
