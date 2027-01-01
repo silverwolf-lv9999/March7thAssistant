@@ -6,7 +6,7 @@
 
 [March7thAssistant](https://github.com/moesnow/March7thAssistant) 데스크톱 앱에 **넷이즈 클라우드 게임**을 추가한 커뮤니티 포크입니다. PC에 게임을 설치하거나 휴대폰을 연결할 필요 없이 브라우저에서 《붕괴: 스타레일》 일일 작업을 진행할 수 있습니다.
 
-[소스에서 실행](#소스에서-실행) · [고치 한 번만 시험하기](#고치-한-번만-시험하기) · [요일별 일정](#요일별-일정) · [상세 가이드(중국어 간체)](assets/docs/NeteaseCloud.md)
+[Windows 다운로드](#windows-다운로드) · [소스에서 실행](#소스에서-실행) · [요일별 일정](#요일별-일정) · [상세 가이드(중국어 간체)](assets/docs/NeteaseCloud.md)
 
 ## 클라우드 서비스 선택
 
@@ -17,9 +17,15 @@
 
 넷이즈 모드에서는 브라우저 화면을 캡처하고 터치와 스와이프로 조작합니다. 안드로이드 기기와 같은 `touch_720` 작업을 사용하며 브라우저 화면만 1280 × 720으로 맞춥니다. 화폐 전쟁이나 차분화 우주 같은 PC 전용 작업은 넷이즈 모드에서 실행할 수 없습니다.
 
+## Windows 다운로드
+
+[이 포크의 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases)에서 Windows x64 미리 보기 버전의 `*full.zip` 또는 `*full.7z`를 받아 모두 압축 해제한 뒤 **March7th Launcher.exe**를 실행하세요. GUI, OCR, 내장 브라우저와 드라이버, 기존 외부 구성 요소를 포함하며 Python을 설치할 필요가 없습니다. `update.7z`는 기존 설치 업데이트용입니다.
+
+넷이즈 지원은 실험 기능입니다. 먼저 아래 로그인 절차를 진행하세요. 업데이트 전에는 작업과 앱을 종료하고 `userdata`를 백업한 뒤 해당 폴더를 보존하세요. 원본과 이 포크는 별도 폴더에서 사용할 수 있습니다.
+
 ## 소스에서 실행
 
-이 포크는 아직 설치 파일을 배포하지 않습니다. [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/), Chrome 또는 Chromium을 준비하세요. 지원하는 Python 버전은 3.12~3.14이며 아래 명령은 3.12를 사용합니다.
+Linux/macOS 또는 소스 개발에는 [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/), Chrome 또는 Chromium을 준비하세요. Windows에서도 소스로 실행할 수 있습니다. 지원하는 Python 버전은 3.12~3.14이며 아래 명령은 3.12를 사용합니다.
 
 ```sh
 git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
@@ -76,7 +82,7 @@ Linux에서는 창 없이 Chromium으로 고치를 한 번 완료했습니다. 2
 
 ## 업데이트 및 공식 클라우드로 복귀
 
-앱 내 업데이트는 원본 프로젝트의 배포판을 사용합니다. 이 포크를 유지하려면 소스 폴더에서 아래 명령으로 업데이트하고 기존 `--data-dir` 옵션으로 다시 시작하세요.
+앱 내 업데이트는 원본 프로젝트의 배포판을 사용합니다. 이 포크의 설치 버전은 [이 저장소의 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases)에서 직접 업데이트하고 `userdata`를 보존하세요. 소스 버전은 아래 명령으로 업데이트한 뒤 기존 `--data-dir` 옵션으로 다시 시작하세요.
 
 ```sh
 git pull --ff-only

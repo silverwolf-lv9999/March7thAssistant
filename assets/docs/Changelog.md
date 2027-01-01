@@ -1,5 +1,32 @@
 # 更新日志
 
+## v2027.1.1-beta.1
+
+三月七小助手网易云游戏适配版的首个 Windows 完整预览版，基于上游 v2026.12.26。网易模式仍为实验性功能。
+
+### 下载与启动
+
+- 首次使用下载附件中的 `*full.zip` 或 `*full.7z`，完整解压后运行 `March7th Launcher.exe`。完整包包含 GUI、命令行、OCR、集成浏览器和驱动，以及原有第三方运行组件，无需安装 Python。
+- `update.7z` 是已有安装的核心更新包，首次安装请选完整包。升级前先结束任务、退出小助手并备份 `userdata`；保留原数据目录，程序文件在备份后再替换。
+- 本次提供 Windows x64 包。Linux/macOS 可参考[源码启动说明](https://github.com/silverwolf-lv9999/March7thAssistant#从源码启动)，本次未提供 Android APK 或 macOS DMG。
+
+### 主要功能
+
+- 新增独立网易云游戏后端，在「设置 → 运行方式」选择网易云游戏，复用安卓版 `touch_720` 完成清体力、每日实训、领奖、历战余响和国服兑换码。
+- 支持本机持久化登录、手动登录准备和登录态导入/导出；使用固定 1280×720 浏览器视口，隐藏左侧悬浮球，识别排队与免费时长提示，并对掉线进行有限重连。
+- 同一个 GUI 可按星期为每条计划选择官方云或网易云。例如周一官方云做日常和周常，周二至周日网易云做日常。
+- 每条计划可独立保存任务开关、副本、体力计划、队伍和周常参数；默认配置与其他计划互不覆盖，完成记录共用，体力计划剩余次数分别保存。历史重试保留当次后端与参数。
+
+### 验证与限制
+
+- Windows 可见浏览器已单次完整完成 6 次侵蚀隧洞、每日实训 500/500 和领奖并正常退出；Linux 无窗口 Chromium 已完成一次花萼。
+- Windows、Linux、macOS 的自动回归，以及正式 Windows EXE 的云模式任务列表和独立设置窗口检查已通过。
+- 网易模式不支持货币战争、差分宇宙等桌面任务；这些任务请安排给官方云。长期定时、真实长队、时长耗尽与战斗中断线恢复仍待更多实测。
+- 本分支的程序内更新渠道仍指向上游，保留网易功能请从[本 fork 的 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases)手动更新。不要通过上游更新入口覆盖本分支。
+- 账号、登录态和浏览器资料由使用者自行准备；发布包不包含个人配置或登录数据。
+
+感谢 [moesnow 和上游贡献者](https://github.com/moesnow/March7thAssistant/graphs/contributors)。本分支沿用 GPL-3.0；使用方法见[网易云游戏指南](https://github.com/silverwolf-lv9999/March7thAssistant/blob/main/assets/docs/NeteaseCloud.md)。
+
 ## v2026.12.26
 
 开拓者……对不起啦！🥺

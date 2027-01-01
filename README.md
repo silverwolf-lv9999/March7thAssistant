@@ -6,7 +6,7 @@
 
 本项目基于 [moesnow/March7thAssistant](https://github.com/moesnow/March7thAssistant)，为桌面版新增了 **网易云游戏**。你可以在浏览器里完成《崩坏：星穹铁道》的日常任务，无需在电脑上安装游戏，也不用连接手机。
 
-[从源码启动](#从源码启动) · [试刷一次花萼](#试刷一次花萼) · [按星期安排任务](#按星期安排任务) · [网易云游戏详细指南](assets/docs/NeteaseCloud.md)
+[下载 Windows 完整包](#下载-windows-完整包) · [从源码启动](#从源码启动) · [按星期安排任务](#按星期安排任务) · [网易云游戏详细指南](assets/docs/NeteaseCloud.md)
 
 ## 两种云游戏怎么选
 
@@ -19,9 +19,15 @@
 
 本地客户端、安卓设备（ADB）和 PlayCover 也可以继续使用，详见[通用设置](assets/docs/Reference.md)。
 
+## 下载 Windows 完整包
+
+从[本仓库 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) 下载 Windows x64 预览版，选择 `*full.zip` 或 `*full.7z`，完整解压后双击 **March7th Launcher.exe**。完整包自带 GUI、OCR、集成浏览器、驱动和原有第三方运行组件，无需安装 Python。`update.7z` 供已有安装更新，首次使用请选择完整包。
+
+首次启动后按下方「首次登录」准备网易账号；网易适配仍为实验性功能。升级前先结束任务、退出小助手并备份 `userdata`，保留数据目录。原版与本分支可以放在不同目录，分别管理配置和登录。
+
 ## 从源码启动
 
-这个分支暂未发布安装包。下面的命令会把源码下载到独立文件夹，原版小助手可以继续保留。
+Linux/macOS 或需要修改源码时，使用以下命令；Windows 也可选择源码方式。
 
 准备好 [Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Chrome 或 Chromium。项目支持 Python 3.12 至 3.14，下面用 uv 准备 Python 3.12 环境。
 
@@ -92,7 +98,7 @@ uv run python app.py --data-dir ../m7a-netease
 
 ## 更新与切回
 
-程序内的更新渠道仍指向上游。要保留这个分支的功能，请在源码目录更新，随后用原来的 `--data-dir` 启动。
+程序内的更新渠道仍指向上游。要保留这个分支的功能，安装包用户请从[本仓库 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) 手动更新并保留 `userdata`；源码用户在源码目录执行以下命令，随后用原来的 `--data-dir` 启动。
 
 ```sh
 git pull --ff-only

@@ -6,7 +6,7 @@
 
 [March7thAssistant](https://github.com/moesnow/March7thAssistant) のデスクトップ版に **NetEaseクラウドゲーム** を追加したコミュニティフォークです。PC にゲームをインストールしたり、スマートフォンを接続したりせずに、ブラウザーで『崩壊：スターレイル』の日課を進められます。
 
-[ソースから起動](#ソースから起動) · [花萼を一度だけ試す](#花萼を一度だけ試す) · [曜日別の設定](#曜日別の設定) · [詳細ガイド（簡体字中国語）](assets/docs/NeteaseCloud.md)
+[Windows 版のダウンロード](#windows-版のダウンロード) · [ソースから起動](#ソースから起動) · [曜日別の設定](#曜日別の設定) · [詳細ガイド（簡体字中国語）](assets/docs/NeteaseCloud.md)
 
 ## クラウドサービスの選び方
 
@@ -17,9 +17,15 @@
 
 NetEase ではブラウザーの映像を読み取り、タップとスワイプで操作します。Android 端末と同じ `touch_720` を使い、ブラウザーの表示領域だけを 1280 × 720 に設定します。貨幣戦争や差分宇宙は NetEase では実行できません。
 
+## Windows 版のダウンロード
+
+[このフォークの Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) から Windows x64 プレビュー版の `*full.zip` または `*full.7z` を取得し、全体を展開して **March7th Launcher.exe** を起動してください。GUI、OCR、ブラウザー、ドライバーと従来のサードパーティーコンポーネントを含み、Python は不要です。`update.7z` は既存環境の更新用です。
+
+NetEase 対応は試験運用中です。最初に下記のログイン手順を行ってください。更新前にタスクとアプリを終了して `userdata` をバックアップし、プログラムの差し替え時に保持してください。上流版とこのフォークは別のディレクトリに配置できます。
+
 ## ソースから起動
 
-このフォークではまだインストーラーを配布していません。[Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/)、Chrome または Chromium を用意してください。対応する Python は 3.12～3.14 です。以下では 3.12 を使います。
+Linux/macOS またはソース開発では [Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/)、Chrome または Chromium を用意してください。Windows でもソースから起動できます。対応する Python は 3.12～3.14 です。以下では 3.12 を使います。
 
 ```sh
 git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
@@ -76,7 +82,7 @@ Linux のヘッドレス Chromium で花萼を 1 回クリアしました。2027
 
 ## 更新と切り替え
 
-アプリ内の更新先は上流プロジェクトです。このフォークはソースディレクトリで以下を実行して更新し、元の `--data-dir` を指定して起動してください。
+アプリ内の更新先は上流プロジェクトです。このフォークの配布版は[本リポジトリの Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) から手動で更新し、`userdata` を保持してください。ソース版は以下を実行し、元の `--data-dir` を指定して起動してください。
 
 ```sh
 git pull --ff-only

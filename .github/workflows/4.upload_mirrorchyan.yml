@@ -21,6 +21,7 @@ permissions:
 
 jobs:
   mirrorchyan:
+    if: ${{ github.repository == 'moesnow/March7thAssistant' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency:

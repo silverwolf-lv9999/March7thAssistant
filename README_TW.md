@@ -6,7 +6,7 @@
 
 本專案以 [moesnow/March7thAssistant](https://github.com/moesnow/March7thAssistant) 為基礎，為桌面版新增了 **網易雲遊戲**。你可以在瀏覽器裡完成《崩壞：星穹鐵道》的日常任務，電腦上不必安裝遊戲，也不用連接手機。
 
-[從原始碼啟動](#從原始碼啟動) · [試刷一次花萼](#試刷一次花萼) · [按星期安排任務](#按星期安排任務) · [網易雲遊戲詳細指南（簡中）](assets/docs/NeteaseCloud.md)
+[下載 Windows 完整包](#下載-windows-完整包) · [從原始碼啟動](#從原始碼啟動) · [按星期安排任務](#按星期安排任務) · [網易雲遊戲詳細指南（簡中）](assets/docs/NeteaseCloud.md)
 
 ## 兩種雲遊戲怎麼選
 
@@ -19,9 +19,15 @@
 
 本地客戶端、Android 裝置（ADB）和 PlayCover 也可以繼續使用，詳見[通用設定](assets/docs/Reference_zh_TW.md)。
 
+## 下載 Windows 完整包
+
+從[本儲存庫 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) 下載 Windows x64 預覽版，選擇 `*full.zip` 或 `*full.7z`，完整解壓縮後雙擊 **March7th Launcher.exe**。完整包包含 GUI、OCR、整合瀏覽器、驅動及原有第三方元件，不必安裝 Python。`update.7z` 用於更新既有安裝，首次使用請選完整包。
+
+網易適配仍為實驗性功能，首次使用請依下方「首次登入」準備帳號。升級前先結束任務、關閉小助手並備份 `userdata`，更新時保留資料目錄。上游與本分支可放在不同目錄，分別管理設定及登入狀態。
+
 ## 從原始碼啟動
 
-這個分支尚未提供安裝檔。請用以下指令取得原始碼，原本安裝的上游版本可以保留。
+Linux/macOS 或需要修改原始碼時可使用以下指令，Windows 也可選擇原始碼方式。
 
 準備好 [Git](https://git-scm.com/downloads)、[uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Chrome 或 Chromium。專案支援 Python 3.12 至 3.14，下面用 uv 準備 Python 3.12 環境。
 
@@ -92,7 +98,7 @@ uv run python app.py --data-dir ../m7a-netease
 
 ## 更新與切回
 
-程式內的更新來源仍指向上游。要保留這個分支的功能，請在原始碼目錄更新，隨後用原來的 `--data-dir` 啟動。
+程式內的更新來源仍指向上游。要保留本分支功能，安裝包使用者請從[本儲存庫 Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) 手動更新並保留 `userdata`；原始碼使用者在原始碼目錄執行以下指令，隨後用原來的 `--data-dir` 啟動。
 
 ```sh
 git pull --ff-only

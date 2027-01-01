@@ -6,7 +6,7 @@
 
 This community fork of [March7thAssistant](https://github.com/moesnow/March7thAssistant) adds **NetEase Cloud Gaming** to the desktop app. Run daily tasks in *Honkai: Star Rail* through Chrome or Chromium without installing the game locally or connecting a phone.
 
-[Run from source](#run-from-source) · [Try one Calyx wave](#try-one-calyx-wave) · [Weekly schedule](#weekly-schedule) · [Detailed guide in Chinese](assets/docs/NeteaseCloud.md)
+[Download for Windows](#download-for-windows) · [Run from source](#run-from-source) · [Weekly schedule](#weekly-schedule) · [Detailed guide in Chinese](assets/docs/NeteaseCloud.md)
 
 ## Choose a cloud service
 
@@ -17,9 +17,15 @@ This community fork of [March7thAssistant](https://github.com/moesnow/March7thAs
 
 NetEase uses the same `touch_720` tasks as an Android device. The assistant captures the browser video and sends taps and swipes at 1280 × 720. You can keep your desktop resolution. Desktop tasks such as Currency Wars and Divergent Universe require another run mode.
 
+## Download for Windows
+
+Download the Windows x64 preview from [this fork's Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases). Choose `*full.zip` or `*full.7z`, extract the entire archive and open **March7th Launcher.exe**. It includes the GUI, OCR, integrated browser, driver and upstream runtime components; Python is not required. `update.7z` is for existing installations.
+
+NetEase support is experimental. Follow **Sign in** below before running tasks. Before upgrading, finish any task, exit the app and back up `userdata`; keep that directory when replacing program files. Keep upstream and this fork in separate directories for separate settings and sessions.
+
 ## Run from source
 
-This fork has no packaged release yet. Install [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/) and Chrome or Chromium. The project supports Python 3.12–3.14. These commands use Python 3.12.
+For Linux/macOS or source development, install [Git](https://git-scm.com/downloads), [uv](https://docs.astral.sh/uv/getting-started/installation/) and Chrome or Chromium. Windows can also run from source. The project supports Python 3.12–3.14. These commands use Python 3.12.
 
 ```sh
 git clone --recurse-submodules https://github.com/silverwolf-lv9999/March7thAssistant.git March7thAssistant-netease
@@ -76,7 +82,7 @@ A headless Linux run cleared one Calyx wave. On 2027-01-01, one uninterrupted fu
 
 ## Update or switch back
 
-The in-app updater follows upstream. To keep this fork, update from the source directory, then restart with the same `--data-dir`.
+The in-app updater follows upstream. To keep this fork, download packaged updates from [this fork's Releases](https://github.com/silverwolf-lv9999/March7thAssistant/releases) and preserve `userdata`. For source installations, run the following from the source directory, then restart with the same `--data-dir`.
 
 ```sh
 git pull --ff-only

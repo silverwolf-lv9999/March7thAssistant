@@ -183,7 +183,12 @@ jobs:
       - name: Prepare build notes
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            uv run --no-sync python build.py --task changelog -v "$env:GITHUB_REF_NAME" -o .\dist\changelog_temp.md
+            if ($env:GITHUB_REPOSITORY -eq 'moesnow/March7thAssistant') {
+              uv run --no-sync python build.py --task changelog -v "$env:GITHUB_REF_NAME" -o .\dist\changelog_temp.md
+            } else {
+              # Fork releases use their own notes and GitHub assets, without upstream mirror links.
+              uv run --no-sync python -c "import os; from pathlib import Path; from build import get_changelog; Path('dist/changelog_temp.md').write_text(get_changelog(os.environ['GITHUB_REF_NAME']), encoding='utf-8')"
+            }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             @(
@@ -314,7 +319,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
-          name: March7thAssistant ${{ github.ref_name }}
+          name: ${{ github.repository == 'moesnow/March7thAssistant' && 'March7thAssistant' || 'March7thAssistant · 网易云游戏适配版' }} ${{ github.ref_name }}
           body_path: ./dist/changelog_temp.md
           files: |
             ./dist/March7thAssistant_full.zip
@@ -383,7 +388,7 @@ jobs:
   mirror-windows:
     name: Sync Windows ZIP to MirrorChyan
     needs: [build, publish]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
+    if: ${{ !cancelled() && github.repository == 'moesnow/March7thAssistant' && needs.build.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
     uses: ./.github/workflows/4.upload_mirrorchyan.yml
     permissions:
       contents: read
@@ -395,7 +400,7 @@ jobs:
   mirror-release-note:
     name: Sync Release Note to MirrorChyan
     needs: [publish]
-    if: ${{ !cancelled() && needs.publish.outputs.mirror_release_ready == 'true' }}
+    if: ${{ !cancelled() && github.repository == 'moesnow/March7thAssistant' && needs.publish.outputs.mirror_release_ready == 'true' }}
     uses: ./.github/workflows/5.upload_mirrorchyan_release_note.yml
     permissions:
       contents: read
@@ -407,7 +412,7 @@ jobs:
   mirror-android:
     name: Sync APK to MirrorChyan
     needs: [android, publish]
-    if: ${{ !cancelled() && needs.android.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
+    if: ${{ !cancelled() && github.repository == 'moesnow/March7thAssistant' && needs.android.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
     uses: ./.github/workflows/12.upload_mirrorchyan_android.yml
     permissions:
       contents: read
@@ -419,7 +424,7 @@ jobs:
   mirror-macos:
     name: Sync DMG to MirrorChyan
     needs: [macos, publish]
-    if: ${{ !cancelled() && needs.macos.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
+    if: ${{ !cancelled() && github.repository == 'moesnow/March7thAssistant' && needs.macos.result == 'success' && needs.publish.outputs.mirror_release_ready == 'true' }}
     uses: ./.github/workflows/16.upload_mirrorchyan_macos.yml
     permissions:
       contents: read
@@ -431,7 +436,7 @@ jobs:
   notify-mirror:
     name: Refresh mirror metadata
     needs: publish
-    if: ${{ always() && !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.publish.outputs.mirror_release_ready == 'true' }}
+    if: ${{ always() && !cancelled() && github.repository == 'moesnow/March7thAssistant' && startsWith(github.ref, 'refs/tags/') && needs.publish.outputs.mirror_release_ready == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     environment: mirror-release
