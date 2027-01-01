@@ -157,6 +157,8 @@ def _run_child(
     for attr, flag in (("page_task", "--page-task"), ("retry_step", "--retry-step")):
         if value := getattr(args, attr, None):
             command.extend([flag, value])
+    if settings_file := getattr(args, "task_settings_file", None):
+        command.extend(["--task-settings-file", settings_file])
     if args.scheduled:
         command.append("--scheduled")
     if getattr(args, "startup_task", False):

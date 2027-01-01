@@ -15453,3 +15453,59 @@ msgstr "このスケジュールだけに適用します。先に公式クラウ
 #: module/scheduled_connection.py:17
 msgid "桌面分身内的计划只能沿用本地客户端"
 msgstr "デスクトップ分身内のスケジュールはローカルクライアントのみ使用できます"
+
+#: app/content/run_controller.py:662
+msgid "无法准备这条计划的独立任务设置，本次任务未启动"
+msgstr "専用のタスク設定を準備できなかったため、このタスクは開始されませんでした。"
+
+#: app/content/run_models.py:317
+msgid "独立任务设置"
+msgstr "専用タスク設定"
+
+#: app/schedule_dialog.py:320
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；完成记录共用。"
+msgstr "このスケジュールだけに適用します。先に公式クラウドとNetEaseにログインしてください。完了記録は共有します。"
+
+#: app/schedule_dialog.py:326
+msgid "任务设置："
+msgstr "タスク設定："
+
+#: app/schedule_dialog.py:330
+msgid "沿用当前任务设置"
+msgstr "現在のタスク設定を使用"
+
+#: app/schedule_dialog.py:331
+msgid "这条计划独立设置"
+msgstr "このスケジュール専用の設定"
+
+#: app/schedule_dialog.py:334
+msgid "编辑任务设置"
+msgstr "タスク設定を編集"
+
+#: app/schedule_dialog.py:339
+msgid "独立保存任务开关、副本、体力计划、队伍和周常参数；完成记录照常更新。"
+msgstr "タスクスイッチ、ステージ、開拓力計画、編成、週次設定を個別に保存します。完了記録は通常どおり更新します。"
+
+#: app/schedule_dialog.py:497
+msgid "独立任务设置窗口未能启动或异常退出"
+msgstr "専用タスク設定のウィンドウが起動できないか、異常終了しました。"
+
+#: app/schedule_settings_editor.py:39
+msgid "请在任务设置窗口中编辑，保存后会返回这条计划。"
+msgstr "タスク設定のウィンドウで編集し、保存するとこのスケジュールに戻ります。"
+
+#: app/schedule_settings_editor.py:82
+msgid "无法保存独立任务设置，请检查数据目录是否可写。"
+msgstr "専用タスク設定を保存できません。データフォルダーに書き込めるか確認してください。"
+
+#: app/schedule_settings_editor.py:122
+msgid "已开启"
+msgstr "有効"
+
+#: app/schedule_settings_editor.py:153
+msgid "这些设置仅对当前计划生效，保存后返回计划编辑。"
+msgstr "この設定は現在のスケジュールだけに適用します。保存するとスケジュールの編集に戻ります。"
+
+#: module/scheduled_connection.py:48
+msgid "无法读取这条计划的独立任务设置"
+msgstr "このスケジュールの専用タスク設定を読み込めません。"

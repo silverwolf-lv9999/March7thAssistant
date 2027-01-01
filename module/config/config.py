@@ -16,6 +16,7 @@ from module.instance_limits import normalize_renamed_instance_value
 from utils import paths
 from utils.runs import session_after_finish
 from utils.singleton import SingletonMeta
+from module.scheduled_settings import active_settings, plan_keys
 
 # ── 配置读写诊断日志 ──────────────────────────────────────────────────
 # 用于排查“更新后配置文件损坏/丢失”这类低概率问题：所有配置读写、
@@ -201,6 +202,7 @@ class Config(metaclass=SingletonMeta):
     _account_binding_blocked = False
     _account_layer = None
     _suspended_view = None
+    _scheduled_settings = None
 
     def __init__(self, version_path, example_path, config_path):
         Config._readonly = paths.readonly_role() or os.environ.get(paths.RECOVERY_ENV) == "1"
@@ -209,6 +211,7 @@ class Config(metaclass=SingletonMeta):
         _diag("info", f"Config 初始化: config_path={os.path.abspath(config_path)} "
                       f"exists={os.path.exists(config_path)} {_file_fingerprint(config_path) if os.path.exists(config_path) else ''}")
         self._listeners = []
+        self._scheduled_settings = active_settings()
         self.example_path = example_path
         self.yaml = YAML()
         self.version = self._load_version(version_path)
@@ -338,6 +341,9 @@ class Config(metaclass=SingletonMeta):
         changes = (key for key in loaded_config if key in self.config and self.config[key] != loaded_config[key])
         before = self._previous_values(changes) if self._listeners else {}
         self._update_config(self.config, loaded_config)
+        # 此字典的键是动态的计划编号，不能按模板中的空字典递归过滤。
+        if isinstance(loaded_config.get("scheduled_power_progress"), dict):
+            self.config["scheduled_power_progress"] = copy.deepcopy(loaded_config["scheduled_power_progress"])
         self._rebuild_account()
         _diag("debug", f"_load_config 成功: 合并 {len(loaded_config)} 个顶层键")
         if save:
@@ -591,6 +597,8 @@ class Config(metaclass=SingletonMeta):
             backend = self.get_value("control_backend")
             if backend is not None:
                 return backend == "cloud"
+        if self._scheduled_settings and key in self._scheduled_settings["values"]:
+            return normalize_renamed_instance_value(key, copy.deepcopy(self._scheduled_settings["values"][key]))
         # 先检查环境变量覆盖
         has_override, override_value = _get_env_override(key)
         if has_override:
@@ -665,6 +673,15 @@ class Config(metaclass=SingletonMeta):
             if account_keys:
                 _diag("warning", f"_write_values 跳过受账号绑定保护的配置项: {account_keys}")
                 raise RuntimeError("账号配置尚未加载完成，本次没有写入")
+            return
+        if self._scheduled_settings and values.keys() & plan_keys():
+            plan_values = {k: v for k, v in values.items() if k in plan_keys()}
+            before = self._previous_values(plan_values) if self._listeners else {}
+            self._scheduled_settings["values"].update(copy.deepcopy(plan_values))
+            common = {k: v for k, v in values.items() if k not in plan_keys()}
+            if common:
+                self._write_values(common)
+            self._notify_changes(before)
             return
         layer = self._account_layer
         if layer is None:
@@ -780,11 +797,26 @@ class Config(metaclass=SingletonMeta):
 
     def remaining_power_plan(self):
         base = self.get_value("power_plan")
+        if self._scheduled_settings:
+            key = self._scheduled_settings["id"] + ":" + (self.bound_account or "shared")
+            progress = self.shared_value("scheduled_power_progress", {}).get(key, {})
+            if (isinstance(progress, dict) and normalize_renamed_instance_value("power_plan", progress.get("base")) == base
+                    and isinstance(progress.get("remaining"), list)):
+                return normalize_renamed_instance_value("power_plan", progress["remaining"])
+            return base
         return self._account_layer.remaining(base) if self._account_layer else base
 
     def consume_power_plan(self, remaining, *, base):
         if self._readonly or self.writes_suspended or self._account_binding_blocked:
             return
+        if self._scheduled_settings:
+            if self._account_layer:
+                self._account_layer.guard_state()
+            self._load_config(save=False)
+            progress = self.shared_value("scheduled_power_progress", {})
+            key = self._scheduled_settings["id"] + ":" + (self.bound_account or "shared")
+            progress[key] = {"base": copy.deepcopy(base), "remaining": copy.deepcopy(remaining)}
+            return self.set_value("scheduled_power_progress", progress)
         layer = self._account_layer
         if not layer:
             return self.set_value("power_plan", remaining)

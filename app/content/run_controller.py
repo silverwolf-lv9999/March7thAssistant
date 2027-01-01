@@ -636,6 +636,16 @@ class RunController(QObject):
             arguments.extend(["--account", self._account_arg])
         if mode := schedule_run_mode(getattr(self, '_run_connection_task', None)):
             arguments.extend(['--run-mode', mode])
+        from module.scheduled_settings import task_settings, write_settings
+        if settings := task_settings(getattr(self, '_run_connection_task', None)):
+            import tempfile
+            from pathlib import Path
+            os.makedirs(paths.cache_dir(), exist_ok=True)
+            directory = tempfile.mkdtemp(prefix='task-settings-', dir=paths.cache_dir())
+            process._task_settings_directory = directory
+            target = Path(directory) / 'settings.json'
+            write_settings(target, settings)
+            arguments.extend(['--task-settings-file', str(target)])
         if self._pending_task_meta and self._pending_task_meta.get('_scheduled'):
             arguments.append('--scheduled')
         if (sys.platform != 'win32' or is_user_admin()):
@@ -643,6 +653,16 @@ class RunController(QObject):
             arguments.extend(['--run-id', process._scheduled_run_id])
         else:
             process._awaiting_run_id = True
+
+    def _prepareScheduledRun(self, process, arguments):
+        try:
+            self._linkScheduledRun(process, arguments)
+            return True
+        except (OSError, ValueError, TypeError):
+            self.appendLog(tr('无法准备这条计划的独立任务设置，本次任务未启动') + '\n')
+            self._notifyLaunchFailed()
+            self._onProcessFinished(-1, QProcess.CrashExit, process)
+            return False
 
     def runScheduledTask(self, task, tasks=None, manual=False) -> bool:
         if getattr(self, "_desktop_twin_hosting", False):
@@ -991,7 +1011,8 @@ class RunController(QObject):
             except Exception:
                 args_list = [args] if args else []
             if workflow_launch:
-                self._linkScheduledRun(proc, args_list)
+                if not self._prepareScheduledRun(proc, args_list):
+                    return
 
             executable_path = os.path.abspath(program)
             if not os.path.exists(executable_path):
@@ -1214,7 +1235,8 @@ class RunController(QObject):
         if self._account_arg == "all" and timeout > 0:
             arguments.extend(["--account-timeout", str(timeout)])
             timeout = 0
-        self._linkScheduledRun(proc, arguments)
+        if not self._prepareScheduledRun(proc, arguments):
+            return
         self.appendLog(f"命令: {executable_path} {' '.join(arguments)}\n")
         self._armTaskTimeout(proc, timeout)
         proc.start(executable_path, arguments)
@@ -1689,6 +1711,9 @@ class RunController(QObject):
             if process is not self.process or getattr(process, '_task_finalized', False):
                 return
             process._task_finalized = True
+        if directory := getattr(process, '_task_settings_directory', None):
+            import shutil
+            shutil.rmtree(directory, ignore_errors=True)
         self._onReadyRead(final=True)
         # taskkill/进程崩溃不会执行子进程 finally；只恢复已确认退出的备份。
         from utils.temporary_graphics import recover_temporary_graphics

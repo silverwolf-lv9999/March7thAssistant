@@ -194,6 +194,7 @@ def parse_args():
 
     optional.add_argument('--run-mode', choices=('cloud', 'netease'),
                           help='仅本次运行选择官方云或网易云，不修改配置；不能与 --account 同用')
+    optional.add_argument('--task-settings-file', metavar='PATH', help=argparse.SUPPRESS)
     optional.add_argument("--data-dir", help="指定数据文件夹（直接使用，不迁移）")
     optional.add_argument("--data-session", help=argparse.SUPPRESS)
     from module.overview.plan import PAGE_RETRY_STEPS, STEPS, STEP_NAMES
@@ -226,6 +227,17 @@ def parse_args():
     from utils import paths
     from utils.data_migration import initialize
     initialize(override=args.data_dir, session=args.data_session)
+
+    args.task_settings = None
+    if args.task_settings_file:
+        from pathlib import Path
+        from module.scheduled_settings import activate_settings, read_settings
+        try:
+            args.task_settings_file = str(Path(args.task_settings_file).resolve())
+            args.task_settings = read_settings(args.task_settings_file)
+            activate_settings(args.task_settings)
+        except (OSError, ValueError, TypeError):
+            parser.error("无法读取这条计划的独立任务设置，本次任务未启动")
 
     # AI 助手里已安装的 Skill 副本跟随小助手更新（仅打包版；不输出内容，不影响下面查询类命令的结果）
     from utils.agent_skill import sync_installed_skills
@@ -424,6 +436,7 @@ run_session = RunSession.begin(
     invoker=_run_invoker(),
     retry_step=args.retry_step,
     run_mode=args.run_mode,
+    task_settings=args.task_settings,
     trigger=('startup' if args.startup_task else 'scheduled' if args.scheduled else 'manual' if is_gui_started()
              else 'ai' if os.getenv('M7A_RUN_TRIGGER') == 'ai' else None),
     version=read_version(),

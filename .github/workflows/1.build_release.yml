@@ -213,6 +213,9 @@ jobs:
             if (($mode -eq 'cloud') -ne ('currencywars' -in $ids)) { throw "Packaged $mode CLI has an incorrect task filter" }
           }
 
+      - name: Smoke test packaged task settings editor
+        run: uv run --no-sync python .github/scripts/smoke_task_settings_editor.py ".\dist\March7thAssistant_full\March7th Launcher.exe"
+
       # 创建完整的压缩包
       # full.zip 保持 stock deflate（仓库自带 7za）不变；full.7z 用 flzma2 -mx=9（完整包实测最优档位）
       - name: Create full zip archive

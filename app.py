@@ -100,6 +100,7 @@ def parse_args(argv=None):
 
     optional.add_argument("--data-dir", help="指定数据文件夹（直接使用，不迁移）")
     optional.add_argument("--data-session", help=argparse.SUPPRESS)
+    optional.add_argument("--edit-task-settings", metavar="OUTPUT", help=argparse.SUPPRESS)
     args = parser.parse_args(filter_launcher_argv(argv))
     if args.no_silent or args.list:
         connect_launcher_console(create=args.no_silent)
@@ -109,6 +110,15 @@ def parse_args(argv=None):
     # 旧更新器可能传入只读角色；操作入口在加载配置前清除，查询入口保留。
     if not args.list:
         os.environ.pop("MARCH7TH_CONFIG_READONLY", None)
+
+    if args.edit_task_settings:
+        if not args.data_dir or args.task or args.autostart or args.desktop_twin_session or args.list:
+            parser.error("任务设置编辑器需要独立数据目录，不能同时运行任务")
+        from utils.data_migration import initialize
+        initialize(override=args.data_dir)
+        os.environ["M7A_DISABLE_TELEMETRY"] = "1"
+        from app.schedule_settings_editor import run_editor
+        sys.exit(run_editor(args.edit_task_settings))
 
     # 处理 --list 参数
     if args.list:

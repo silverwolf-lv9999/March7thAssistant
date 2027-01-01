@@ -303,6 +303,25 @@ def test_every_template_key_has_scope(config):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="需要 Windows 本地账号开关生效")
+def test_scheduled_plan_progress_is_separate_for_each_local_account(config, store):
+    from module.scheduled_settings import new_settings
+    layers.set_enabled(store, config, True, logged_uid=A)
+    base = [["花萼（金）", "回忆之蕾", 3]]
+    config._scheduled_settings = new_settings({"power_plan": base, "power_enable": False})
+    config.consume_power_plan([], base=base)
+    config.set_values({"instance_team_number": 4, "last_run_timestamp": 123})
+    assert config.remaining_power_plan() == []
+    assert "instance_team_number" not in store.read(A, "plan.yaml")
+    assert store.read(A, "state.yaml")["last_run_timestamp"] == 123
+    config.bind_account(B, runtime=True, store=store)
+    config._account_layer.verify_identity = lambda: None
+    assert config.remaining_power_plan() == base
+    config.consume_power_plan([["花萼（金）", "回忆之蕾", 2]], base=base)
+    config.bind_account(A, runtime=True, store=store)
+    assert config.remaining_power_plan() == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="需要 Windows 本地账号开关生效")
 def test_binding_isolation_plan_and_notifications(config, store, monkeypatch):
     config.set_value("last_run_timestamp", 13)
     layers.set_enabled(store, config, True, logged_uid=A)

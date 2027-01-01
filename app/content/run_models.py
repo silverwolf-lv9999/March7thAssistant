@@ -188,7 +188,8 @@ class RunHistory(QObject):
                         account != "all" and not any(a.uid == account for a in model.accounts())):
             return None
         task = record.get("task")
-        connection_task = {"program": "self", "run_mode": record.get("run_mode")}
+        connection_task = {"program": "self", "run_mode": record.get("run_mode"),
+                           "task_settings": record.get("task_settings")}
         try:
             connection = schedule_run_config(cfg, connection_task)
         except InvalidGameConnection:
@@ -227,6 +228,8 @@ class RunHistory(QObject):
             return None
         if record.get("run_mode"):
             command["run_mode"] = record["run_mode"]
+        if record.get("task_settings") is not None:
+            command["task_settings"] = deepcopy(record["task_settings"])
         command["account"] = account
         return None if task_launch_block_reason(command, cfg) else command
 
@@ -310,6 +313,8 @@ class ScheduleModel(QObject):
             parts = [tr("上一项完成后") if chained else format_task_weekdays(task)]
             if mode:
                 parts.append(tr('云·星穹铁道') if mode == 'cloud' else tr('网易云游戏'))
+            if task.get('task_settings') is not None:
+                parts.append(tr('独立任务设置'))
             if builtin:
                 parts.append(tr(TASK_NAMES.get(task_id, task_id)))
             elif task.get("program") == "workflow":
@@ -412,6 +417,8 @@ class ScheduleModel(QObject):
             return
         copy = deepcopy(tasks[i])
         copy.update(id=str(uuid.uuid4()), name=tr("{name}（副本）").format(name=self._name(copy)))
+        if isinstance(copy.get("task_settings"), dict):
+            copy["task_settings"]["id"] = uuid.uuid4().hex
         dialog = AddEditScheduleDialog(window, copy, scheduled_tasks=tasks, title=tr("复制定时计划"))
         if dialog.exec():
             copy, tasks = dialog.get_task(), self._tasks()

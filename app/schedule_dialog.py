@@ -114,6 +114,8 @@ class AddEditScheduleDialog(MessageBox):
         # 使用 MessageBox 的风格初始化（不显示默认内容）
         super().__init__(title or (tr("编辑定时计划") if task else tr("添加定时计划")), "", parent)
         self.task = deepcopy(task) if task else {}
+        self._task_id = self.task.get('id') or str(uuid.uuid4())
+        self._task_settings = deepcopy(self.task.get('task_settings'))
         self._editing_task = task
         self._timeout_edited = False
         # 用于校验时间重复的现有任务列表（可能包含当前正在编辑的任务）
@@ -315,8 +317,27 @@ class AddEditScheduleDialog(MessageBox):
         label.setFixedWidth(label_width)
         mode_layout.addWidget(label)
         mode_layout.addWidget(self.run_mode_combo, 1)
-        self.run_mode_row.setToolTip(tr('只对这条计划生效。请先分别准备官方云和网易云登录；任务配置和完成记录共用。'))
+        self.run_mode_row.setToolTip(tr('只对这条计划生效。请先分别准备官方云和网易云登录；完成记录共用。'))
         form.addWidget(self.run_mode_row)
+
+        self.task_settings_row = QWidget(self)
+        settings_layout = QHBoxLayout(self.task_settings_row)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
+        label = BodyLabel(tr('任务设置：'), self.task_settings_row)
+        label.setFixedWidth(label_width)
+        settings_layout.addWidget(label)
+        self.task_settings_combo = ComboBox(self.task_settings_row)
+        self.task_settings_combo.addItem(tr('沿用当前任务设置'), userData='shared')
+        self.task_settings_combo.addItem(tr('这条计划独立设置'), userData='independent')
+        self.task_settings_combo.setCurrentIndex(1 if self._task_settings is not None else 0)
+        settings_layout.addWidget(self.task_settings_combo, 1)
+        self.edit_settings_button = PushButton(tr('编辑任务设置'), self.task_settings_row)
+        self.edit_settings_button.setEnabled(self._task_settings is not None)
+        self.edit_settings_button.clicked.connect(self._edit_task_settings)
+        settings_layout.addWidget(self.edit_settings_button)
+        self.task_settings_combo.currentIndexChanged.connect(self._on_settings_mode_changed)
+        self.task_settings_row.setToolTip(tr('独立保存任务开关、副本、体力计划、队伍和周常参数；完成记录照常更新。'))
+        form.addWidget(self.task_settings_row)
 
         # 启动参数 / 任务行（使用可变 label，随程序类型切换）
         row = QHBoxLayout()
@@ -424,7 +445,8 @@ class AddEditScheduleDialog(MessageBox):
                 return
 
         program_type = self._current_program_type()
-        if program_type in ('self', 'workflow') and self.run_mode_combo.currentData() not in (None, ''):
+        if program_type in ('self', 'workflow') and (self.run_mode_combo.currentData() not in (None, '') or
+                                                    self.task_settings_combo.currentData() == 'independent'):
             from app.common.schedule import task_launch_block_reason
             if reason := task_launch_block_reason(self.get_task(), cfg):
                 self._show_input_warning(reason)
@@ -459,6 +481,23 @@ class AddEditScheduleDialog(MessageBox):
                 'program': 'self', 'run_mode': self.run_mode_combo.currentData()}))
         except InvalidGameConnection:
             return display_connection(cfg)
+
+    def _on_settings_mode_changed(self, _index=None):
+        independent = self.task_settings_combo.currentData() == 'independent'
+        if independent and self._task_settings is None:
+            from module.scheduled_settings import new_settings, plan_snapshot
+            self._task_settings = new_settings(plan_snapshot(cfg))
+        self.edit_settings_button.setEnabled(independent)
+
+    def _edit_task_settings(self):
+        from app.schedule_settings_editor import edit_task_settings
+        try:
+            result = edit_task_settings(self, cfg, self.get_task())
+        except (OSError, ValueError, TypeError, RuntimeError, InvalidGameConnection):
+            self._show_input_warning(tr('独立任务设置窗口未能启动或异常退出'))
+            return
+        if result is not None:
+            self._task_settings = result
 
     def _on_run_mode_changed(self, _index=None):
         selected = self._task_keys[self.args_combo.currentIndex()] if self.args_combo.currentIndex() >= 0 else 'main'
@@ -539,6 +578,7 @@ class AddEditScheduleDialog(MessageBox):
         program_type = self._current_program_type()
         self.account_row.setVisible(self._show_accounts and program_type == 'self' and self.run_mode_combo.currentData() in (None, ''))
         self.run_mode_row.setVisible(program_type in ('self', 'workflow'))
+        self.task_settings_row.setVisible(program_type in ('self', 'workflow'))
         if program_type == 'self':
             self.program_path_edit.setVisible(False)
             self.prog_btn.setVisible(False)
@@ -736,7 +776,7 @@ class AddEditScheduleDialog(MessageBox):
 
     def get_task(self):
         task = deepcopy(self.task)
-        task['id'] = self.task.get('id') if self.task and self.task.get('id') else str(uuid.uuid4())
+        task['id'] = self._task_id
         task['name'] = self.name_edit.text().strip() or tr('未命名')
         task['trigger_mode'] = self._current_trigger_mode()
         # TimePicker.time is a QTime *object* (not a callable), so access property directly
@@ -765,6 +805,11 @@ class AddEditScheduleDialog(MessageBox):
             task.pop('account', None)
         else:
             task.pop('run_mode', None)
+
+        if program_type in ('self', 'workflow') and self.task_settings_combo.currentData() == 'independent':
+            task['task_settings'] = deepcopy(self._task_settings)
+        else:
+            task.pop('task_settings', None)
 
         if program_type == "self" and self._show_accounts and mode in (None, ''):
             task["account"] = self.account_combo.currentData()

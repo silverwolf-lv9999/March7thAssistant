@@ -427,6 +427,39 @@ class TestReadOnlyCommands:
         assert result.returncode == 0
         assert result.stdout.decode("utf-8").strip() == cli_entry.read_version()
 
+    def test_task_settings_are_loaded_before_cfg_without_rewriting_defaults(self, tmp_path):
+        from module.scheduled_settings import new_settings, write_settings
+        data = tmp_path / 'explicit-data'
+        data.mkdir()
+        config = data / 'config.yaml'
+        original = 'power_enable: true\ninstance_team_number: 1\n'
+        config.write_text(original, encoding='utf-8')
+        settings_file = tmp_path / 'task.json'
+        write_settings(settings_file, new_settings({'power_enable': False, 'instance_team_number': 4}))
+        script = '''
+import json, runpy, sys
+sys.argv = ['main.py', *sys.argv[1:]]
+try:
+    runpy.run_path('main.py', run_name='__main__')
+except SystemExit as ex:
+    assert ex.code == 0
+from module.config import cfg
+print(json.dumps([cfg.power_enable, cfg.instance_team_number]))
+'''
+        result = subprocess.run([sys.executable, '-c', script, '--data-dir', str(data), '--task-settings-file',
+                                 str(settings_file), '--version'], cwd=REPO, capture_output=True, timeout=30,
+                                env=dict(os.environ, MARCH7TH_CONFIG_READONLY='1'))
+        assert result.returncode == 0, result.stderr.decode('utf-8', 'replace')
+        assert json.loads(result.stdout.splitlines()[-1]) == [False, 4]
+        assert config.read_text(encoding='utf-8') == original
+
+    def test_invalid_task_settings_stop_before_any_task_is_started(self, tmp_path):
+        settings_file = tmp_path / 'task.json'
+        settings_file.write_text('{"id": "invalid", "values": {}}', encoding='utf-8')
+        result = _run_main('--task-settings-file', str(settings_file), '--list', '--json')
+        assert result.returncode == 2
+        assert '独立任务设置' in result.stderr.decode('utf-8')
+
     def test_list_json(self):
         result = _run_main("--list", "--json")
         assert result.returncode == 0

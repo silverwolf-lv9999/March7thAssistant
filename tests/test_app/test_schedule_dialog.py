@@ -104,6 +104,46 @@ def test_weekday_editor_has_seven_checkboxes_without_shortcut_buttons(schedule_e
     assert editor.weekday_row.findChildren(schedule_dialog.PushButton) == []
 
 
+def test_independent_task_settings_round_trip_without_mutating_defaults(schedule_editor, page_config, monkeypatch):
+    from module.scheduled_settings import new_settings
+    from app import schedule_settings_editor
+    cfg = page_config('power_enable: true\n')
+    before = deepcopy(cfg.config)
+    editor = schedule_editor()
+    assert 'task_settings' not in editor.get_task() and not editor.edit_settings_button.isEnabled()
+    editor.task_settings_combo.setCurrentIndex(1)
+    original = editor.get_task()['task_settings']
+    assert original['values']['power_enable'] and editor.edit_settings_button.isEnabled()
+    changed = new_settings(dict(original['values'], power_enable=False), original)
+    monkeypatch.setattr(schedule_settings_editor, 'edit_task_settings', lambda *_: changed)
+    editor._edit_task_settings()
+    saved = editor.get_task()
+    assert saved['task_settings'] == changed
+    assert schedule_editor(**saved).get_task()['task_settings'] == changed
+    editor.task_settings_combo.setCurrentIndex(0)
+    assert 'task_settings' not in editor.get_task()
+    editor.task_settings_combo.setCurrentIndex(1)
+    assert editor.get_task()['task_settings'] == changed
+    assert cfg.config == before
+
+
+def test_cancel_task_settings_editor_keeps_saved_draft(schedule_editor, monkeypatch):
+    from module.scheduled_settings import new_settings
+    from app import schedule_settings_editor
+    settings = new_settings({'power_enable': False})
+    editor = schedule_editor(task_settings=settings)
+    monkeypatch.setattr(schedule_settings_editor, 'edit_task_settings', lambda *_: None)
+    editor._edit_task_settings()
+    assert editor.get_task()['task_settings'] == settings
+
+
+def test_external_program_does_not_receive_task_settings(schedule_editor):
+    from module.scheduled_settings import new_settings
+    editor = schedule_editor(task_settings=new_settings({'power_enable': False}))
+    editor.program_type_combo.setCurrentIndex(editor.program_type_combo.findData('external'))
+    assert editor.task_settings_row.isHidden() and 'task_settings' not in editor.get_task()
+
+
 def test_weekday_selection_survives_chain_mode_switch(schedule_editor):
     editor = schedule_editor(weekdays=[1, 3, 5])
     editor._set_trigger_mode('chain')

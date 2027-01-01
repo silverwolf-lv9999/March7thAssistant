@@ -168,6 +168,87 @@ def test_explicit_cloud_plan_cannot_select_a_local_uid(host):
     assert problem
 
 
+def test_scheduled_settings_file_is_passed_then_removed(host, monkeypatch):
+    from app.content import run_controller as module
+    from module.config import cfg
+    from module.scheduled_settings import new_settings, read_settings
+    settings = new_settings({'power_enable': False, 'instance_team_number': 4})
+    before = Path(cfg.config_path).read_bytes()
+    launch = Mock()
+    c = host.runController
+    monkeypatch.setattr(module.QProcess, 'start', launch)
+    monkeypatch.setattr(c, '_injectPauseControlEnv', Mock())
+    monkeypatch.setattr(c, '_armTaskTimeout', Mock())
+    payload = c._buildScheduledTaskPayload({'program': 'self', 'args': 'main', 'run_mode': 'netease',
+                                           'task_settings': settings})
+    c.startTask(payload)
+    arguments = launch.call_args.args[-1]
+    path = Path(arguments[arguments.index('--task-settings-file') + 1])
+    assert read_settings(path) == settings
+    assert Path(cfg.config_path).read_bytes() == before
+    c._onProcessFinished(0, module.QProcess.NormalExit, c.process)
+    assert not path.exists()
+    c.startTask('daily')
+    assert '--task-settings-file' not in launch.call_args.args[-1]
+
+
+def test_failure_to_write_scheduled_settings_does_not_start_default_task(host, monkeypatch):
+    from app.content import run_controller as module
+    from module import scheduled_settings
+    c = host.runController
+    launch = Mock()
+    monkeypatch.setattr(module.QProcess, 'start', launch)
+    monkeypatch.setattr(c, '_injectPauseControlEnv', Mock())
+    monkeypatch.setattr(scheduled_settings, 'write_settings', Mock(side_effect=PermissionError('unwritable')))
+    c.startTask({'program': 'self', 'args': 'main', 'run_mode': 'netease',
+                 'task_settings': scheduled_settings.new_settings({'power_enable': False})})
+    launch.assert_not_called()
+    assert not c.isTaskRunning()
+
+
+def test_retry_keeps_original_task_settings_even_after_schedule_changes(host):
+    from module.config import cfg
+    from module.scheduled_settings import new_settings
+    original = new_settings({'power_enable': False, 'instance_team_number': 4})
+    rid = runs.new_run_id()
+    save(rid, task='main', run_mode='netease', task_settings=original, account=None, status='failed')
+    cfg.set_value('scheduled_tasks', [{'id': 'replaced', 'task_settings': new_settings({'power_enable': True})}])
+    host.runHistory.refresh()
+    assert host.runHistory.retry(host.runHistory.entry(rid))
+    command = host._onStartTask.call_args.args[0]
+    assert command['task_settings'] == original
+    command['task_settings']['values']['instance_team_number'] = 1
+    assert runs.load_run(rid)['task_settings'] == original
+
+
+def test_duplicated_schedule_has_its_own_power_progress_id(host, monkeypatch):
+    from app import schedule_dialog
+    from module.config import cfg
+    from module.scheduled_settings import new_settings
+    original = new_settings({'power_plan': [['花萼（金）', '回忆之蕾', 3]]})
+    cfg.set_value('scheduled_tasks', [{'id': 'original', 'name': 'original', 'program': 'self',
+                                      'args': 'main', 'task_settings': original}])
+    received = []
+
+    class ConfirmCopy:
+        def __init__(self, parent, task, **_):
+            self.task = task
+            received.append(task)
+
+        def exec(self):
+            return True
+
+        def get_task(self):
+            return self.task
+
+    monkeypatch.setattr(schedule_dialog, 'AddEditScheduleDialog', ConfirmCopy)
+    host.scheduleModel.duplicate('original', host)
+    first, copy = cfg.scheduled_tasks
+    assert first['task_settings'] == original
+    assert copy['task_settings']['values'] == original['values']
+    assert copy['task_settings']['id'] != original['id']
+
+
 def test_login_network_warning_follows_only_the_active_account(host):
     from app.run_interface import RunInterface
     from qfluentwidgets import InfoBarIcon

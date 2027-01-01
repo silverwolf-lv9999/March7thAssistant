@@ -538,8 +538,10 @@ scheduled_run_time: "04:00" # 旧配置：单一定时运行时间（仅用于�
 # - program: 程序路径，填写 'self' 表示启动程序自身（即 March7th Assistant）
 # - args: 启动参数（可选），当 program 为 'self' 时填写任务ID（如 main/daily）
 # - run_mode: 仅内置任务/流程生效，可选 cloud（官方云）或 netease（网易）；省略或空值沿用当前设置。
-#   只影响本次运行，不改默认后端；两种云共用本目录的任务配置和完成记录，登录态分别保存。
+#   只影响本次运行，不改默认后端；完成记录共用，登录态分别保存。
 #   显式云方式使用浏览器已登录账号，不与本地多账号轮换 account 同用。
+# - task_settings: 由 GUI「这条计划独立设置」保存，仅包含任务参数，不包含登录或完成记录。
+#   省略时沿用当前任务设置；体力计划的剩余次数按独立设置编号和本地账号隔离。
 # - timeout: 超时（秒），0 表示不启用
 # - notify: 是否在任务完成后推送通知（布尔值，true/false）
 # - post_action: 完成后操作（None/Shutdown/Sleep/Hibernate/Restart/Logoff/TurnOffDisplay/RunScript）
@@ -551,6 +553,7 @@ scheduled_on_conflict: skip
 # 链式任务失败后是否继续执行后续任务
 # true：继续执行后续任务，false：停止执行后续任务
 scheduled_chain_continue_on_failure: true
+scheduled_power_progress: {} # 独立计划的体力消耗进度，由程序维护，请勿手动修改。
 scheduled_tasks: [] # 示例：
 # scheduled_tasks:
 #   - id: "0001-..."

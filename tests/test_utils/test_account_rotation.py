@@ -223,6 +223,21 @@ def test_child_deadline_and_control(setup, outcome, expected):
         job.close.assert_not_called()
 
 
+def test_child_receives_the_independent_task_settings_file(setup, tmp_path):
+    _, _, args, session = setup
+    args.task_settings_file = str(tmp_path / 'task settings.json')
+    session.record['rotation'] = {'merge': True}
+    child_id = runs.new_run_id()
+    _atomic_write_json(runs.run_file(child_id, '.json'), {'exit_code': 0, 'status': 'success'})
+    process = Mock(stdout=StringIO(''), returncode=0)
+    process.poll.return_value = 0
+    spawn = Mock(return_value=process)
+    assert rotation._run_child(session, {'uid': A, 'run_id': child_id}, 'daily', args,
+                               spawn=spawn, job_factory=lambda _: Mock(name='fake_job')) == ('success', None)
+    command = spawn.call_args.args[0]
+    assert command[command.index('--task-settings-file') + 1] == args.task_settings_file
+
+
 def test_notification_prefix_spool_and_failure_level(setup, monkeypatch):
     store, config, args, session = setup
     from module.notification.notification import Notification

@@ -327,6 +327,7 @@ class TaskHeader(SideActions, SimpleCardWidget):
         self.mainLayout.addWidget(self.tile, 0, Qt.AlignmentFlag.AlignTop)
         self.mainLayout.addLayout(self.textColumn, 1)
         self.mainLayout.addWidget(self.actions, 0, Qt.AlignmentFlag.AlignTop)
+        self.runButton.setVisible(not getattr(model, "editing_only", False))
         self._narrow = False
         self.restyle()
 

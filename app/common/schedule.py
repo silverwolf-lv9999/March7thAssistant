@@ -72,6 +72,8 @@ def scheduled_task_payload(task) -> dict:
         payload['account'] = task.get('account') or 'all'
     if str(payload['program']).strip().lower() in ('self', 'workflow') and task.get('run_mode') not in (None, ''):
         payload['run_mode'] = deepcopy(task['run_mode'])
+    if str(payload['program']).strip().lower() in ('self', 'workflow') and task.get('task_settings') is not None:
+        payload['task_settings'] = deepcopy(task['task_settings'])
     if str(payload['program']).strip().lower() == 'workflow':
         payload['workflow_name'] = task.get('workflow_name', '')
         if task.get('workflow_step_path') not in (None, ''):

@@ -15486,3 +15486,59 @@ msgstr "이 일정에만 적용됩니다. 공식 클라우드와 넷이즈에 �
 #: module/scheduled_connection.py:17
 msgid "桌面分身内的计划只能沿用本地客户端"
 msgstr "데스크톱 분신의 일정은 로컬 클라이언트만 사용할 수 있습니다"
+
+#: app/content/run_controller.py:662
+msgid "无法准备这条计划的独立任务设置，本次任务未启动"
+msgstr "일정의 개별 작업 설정을 준비하지 못해 작업을 시작하지 않았습니다."
+
+#: app/content/run_models.py:317
+msgid "独立任务设置"
+msgstr "개별 작업 설정"
+
+#: app/schedule_dialog.py:320
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；完成记录共用。"
+msgstr "이 일정에만 적용됩니다. 먼저 공식 클라우드와 넷이즈에 각각 로그인하세요. 완료 기록은 공유합니다."
+
+#: app/schedule_dialog.py:326
+msgid "任务设置："
+msgstr "작업 설정:"
+
+#: app/schedule_dialog.py:330
+msgid "沿用当前任务设置"
+msgstr "현재 작업 설정 사용"
+
+#: app/schedule_dialog.py:331
+msgid "这条计划独立设置"
+msgstr "이 일정의 개별 설정"
+
+#: app/schedule_dialog.py:334
+msgid "编辑任务设置"
+msgstr "작업 설정 편집"
+
+#: app/schedule_dialog.py:339
+msgid "独立保存任务开关、副本、体力计划、队伍和周常参数；完成记录照常更新。"
+msgstr "작업 스위치, 스테이지, 개척력 계획, 편성, 주간 옵션을 별도로 저장합니다. 완료 기록은 정상적으로 갱신합니다."
+
+#: app/schedule_dialog.py:497
+msgid "独立任务设置窗口未能启动或异常退出"
+msgstr "개별 작업 설정 창을 시작하지 못했거나 비정상적으로 종료되었습니다."
+
+#: app/schedule_settings_editor.py:39
+msgid "请在任务设置窗口中编辑，保存后会返回这条计划。"
+msgstr "작업 설정 창에서 편집하고 저장하면 이 일정으로 돌아옵니다."
+
+#: app/schedule_settings_editor.py:82
+msgid "无法保存独立任务设置，请检查数据目录是否可写。"
+msgstr "개별 작업 설정을 저장하지 못했습니다. 데이터 폴더에 쓸 수 있는지 확인하세요."
+
+#: app/schedule_settings_editor.py:122
+msgid "已开启"
+msgstr "켜짐"
+
+#: app/schedule_settings_editor.py:153
+msgid "这些设置仅对当前计划生效，保存后返回计划编辑。"
+msgstr "이 설정은 현재 일정에만 적용됩니다. 저장하면 일정 편집으로 돌아옵니다."
+
+#: module/scheduled_connection.py:48
+msgid "无法读取这条计划的独立任务设置"
+msgstr "이 일정의 개별 작업 설정을 읽지 못했습니다."

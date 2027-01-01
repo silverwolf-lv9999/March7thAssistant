@@ -1,5 +1,6 @@
 """单条计划的云游戏连接覆写，不修改 GUI 或磁盘中的当前运行方式。"""
 import os
+from copy import deepcopy
 
 from module.config.platform import InvalidGameConnection
 from module.localization import tr
@@ -40,6 +41,13 @@ class _ConnectionView:
 
 def schedule_run_config(config, task):
     values = schedule_connection_values(task)
+    from module.scheduled_settings import task_settings
+    try:
+        settings = task_settings(task)
+    except (ValueError, TypeError) as exc:
+        raise InvalidGameConnection(tr("无法读取这条计划的独立任务设置")) from exc
+    if settings:
+        values.update(deepcopy(settings["values"]))
     return _ConnectionView(config, values) if values else config
 
 

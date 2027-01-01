@@ -457,6 +457,9 @@ class SpecialHeader(SideActions, SimpleCardWidget):
     def refresh(self):
         evernight = is_evernight()
         state = self.model.state(self.task.id)
+        editing = getattr(self.model, "editing_only", False)
+        self.runButton.setVisible(not editing)
+        self.markButton.setVisible(not editing)
         if self.task.ends is not None:
             self.typePill.setPill(tr("限时 · {date} 截止").format(date=self.task.deadline), "accent",
                                   evernight=evernight)

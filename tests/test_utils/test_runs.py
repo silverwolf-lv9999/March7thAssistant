@@ -56,9 +56,12 @@ class TestRunId:
 
 class TestRunSession:
     def test_record_keeps_provider_for_history_retry(self, workdir):
-        session = _begin(run_mode='netease')
+        from module.scheduled_settings import new_settings
+        settings = new_settings({'power_enable': False})
+        session = _begin(run_mode='netease', task_settings=settings)
         session.finish(runs.EXIT_FAILED)
         assert runs.load_run(session.run_id)['run_mode'] == 'netease'
+        assert runs.load_run(session.run_id)['task_settings'] == settings
 
     def test_desktop_twin_filters_live_after_finish_overrides(self, workdir, monkeypatch):
         session = _begin(invoker=runs.INVOKER_DESKTOP_TWIN)

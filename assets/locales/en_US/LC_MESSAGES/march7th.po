@@ -16295,3 +16295,68 @@ msgstr ""
 #: module/scheduled_connection.py:17
 msgid "桌面分身内的计划只能沿用本地客户端"
 msgstr "Schedules in Desktop Twin must use the local client"
+
+#: app/content/run_controller.py:662
+msgid "无法准备这条计划的独立任务设置，本次任务未启动"
+msgstr ""
+"Could not prepare this schedule’s task settings. The task was not started."
+
+#: app/content/run_models.py:317
+msgid "独立任务设置"
+msgstr "Separate task settings"
+
+#: app/schedule_dialog.py:320
+msgid "只对这条计划生效。请先分别准备官方云和网易云登录；完成记录共用。"
+msgstr ""
+"Applies only to this schedule. Sign in to both Cloud StarRail and NetEase "
+"first. Completion records are shared."
+
+#: app/schedule_dialog.py:326
+msgid "任务设置："
+msgstr "Task settings:"
+
+#: app/schedule_dialog.py:330
+msgid "沿用当前任务设置"
+msgstr "Use current task settings"
+
+#: app/schedule_dialog.py:331
+msgid "这条计划独立设置"
+msgstr "Separate settings for this schedule"
+
+#: app/schedule_dialog.py:334
+msgid "编辑任务设置"
+msgstr "Edit task settings"
+
+#: app/schedule_dialog.py:339
+msgid "独立保存任务开关、副本、体力计划、队伍和周常参数；完成记录照常更新。"
+msgstr ""
+"Save separate task switches, stages, Power plans, teams and weekly options. "
+"Completion records still update normally."
+
+#: app/schedule_dialog.py:497
+msgid "独立任务设置窗口未能启动或异常退出"
+msgstr "The task settings window could not start or closed unexpectedly."
+
+#: app/schedule_settings_editor.py:39
+msgid "请在任务设置窗口中编辑，保存后会返回这条计划。"
+msgstr ""
+"Edit in the task settings window, then save to return to this schedule."
+
+#: app/schedule_settings_editor.py:82
+msgid "无法保存独立任务设置，请检查数据目录是否可写。"
+msgstr ""
+"Could not save the task settings. Check that the data folder is writable."
+
+#: app/schedule_settings_editor.py:122
+msgid "已开启"
+msgstr "Enabled"
+
+#: app/schedule_settings_editor.py:153
+msgid "这些设置仅对当前计划生效，保存后返回计划编辑。"
+msgstr ""
+"These settings apply only to this schedule. Save to return to the schedule "
+"editor."
+
+#: module/scheduled_connection.py:48
+msgid "无法读取这条计划的独立任务设置"
+msgstr "Could not read this schedule’s task settings."
