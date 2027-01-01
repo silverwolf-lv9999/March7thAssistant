@@ -67,6 +67,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import uuid  # Python 3.14 在导入时探测平台；在模拟 Android 前使用宿主标准库。
 
 # 二进制依赖使用宿主实现；项目模块全部在切换平台后从打包目录导入。
 import cv2
@@ -184,6 +185,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import uuid  # Python 3.14 在导入时探测平台；在模拟 Android 前使用宿主标准库。
 
 # 二进制依赖使用宿主实现；项目模块全部在切换平台后从打包目录导入。
 import cv2
